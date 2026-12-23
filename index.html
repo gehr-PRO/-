@@ -15,6 +15,7 @@
       --accent-soft: rgba(225, 29, 72, 0.16);
       --period: #a855f7;
       --period-soft: rgba(168, 85, 247, 0.18);
+      --period-text: #d8b4fe;
       --predicted: rgba(168, 85, 247, 0.08);
       --fertile: #10b981;
       --fertile-soft: rgba(16, 185, 129, 0.14);
@@ -22,7 +23,38 @@
       --ovulation-soft: rgba(245, 158, 11, 0.2);
       --border: #2a2f3a;
       --today: #3b82f6;
+      --sym-dot: #38bdf8;
+      --chip-active-text: #e9d5ff;
+      --day-bg: rgba(255, 255, 255, 0.02);
+      --modal-backdrop: rgba(0, 0, 0, 0.65);
+      --shadow: none;
       --radius: 14px;
+    }
+
+    /* Нежная светлая розово-белая тема для женского режима */
+    body.theme-female {
+      --bg: #fff5f8;
+      --card: #ffffff;
+      --card-hover: #ffeef4;
+      --text: #4a2536;
+      --muted: #9e6b82;
+      --accent: #ec4899;
+      --accent-soft: rgba(236, 72, 153, 0.12);
+      --period: #db2777;
+      --period-soft: rgba(219, 39, 119, 0.12);
+      --period-text: #be185d;
+      --predicted: rgba(244, 114, 182, 0.10);
+      --fertile: #34d399;
+      --fertile-soft: rgba(52, 211, 153, 0.16);
+      --ovulation: #f59e0b;
+      --ovulation-soft: rgba(251, 191, 36, 0.22);
+      --border: #f8d4e3;
+      --today: #f472b6;
+      --sym-dot: #c084fc;
+      --chip-active-text: #9d174d;
+      --day-bg: #fff9fb;
+      --modal-backdrop: rgba(94, 42, 68, 0.35);
+      --shadow: 0 6px 20px rgba(236, 72, 153, 0.08);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -35,6 +67,7 @@
       display: flex;
       justify-content: center;
       padding: 24px 16px;
+      transition: background 0.25s ease, color 0.25s ease;
     }
 
     .app {
@@ -77,6 +110,7 @@
       border-radius: 10px;
       padding: 3px;
       gap: 3px;
+      box-shadow: var(--shadow);
     }
 
     .mode-btn {
@@ -89,6 +123,7 @@
       font-weight: 600;
       cursor: pointer;
       transition: 0.15s ease;
+      box-shadow: none;
     }
 
     .mode-btn.active {
@@ -116,12 +151,16 @@
       color: #fff;
     }
 
-    button.primary:hover { filter: brightness(1.1); }
+    button.primary:hover { filter: brightness(1.06); }
 
     button.period-btn {
       background: var(--period-soft);
       border-color: rgba(168, 85, 247, 0.4);
-      color: #d8b4fe;
+      color: var(--period-text);
+    }
+
+    body.theme-female button.period-btn {
+      border-color: rgba(219, 39, 119, 0.35);
     }
 
     button.period-btn.active {
@@ -142,6 +181,8 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 20px;
+      box-shadow: var(--shadow);
+      transition: background 0.25s ease, border-color 0.25s ease;
     }
 
     .cycle-panel {
@@ -289,7 +330,7 @@
       aspect-ratio: 1;
       border-radius: 10px;
       border: 1px solid transparent;
-      background: rgba(255, 255, 255, 0.02);
+      background: var(--day-bg);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -300,6 +341,11 @@
       gap: 3px;
     }
 
+    body.theme-female .day {
+      border-radius: 12px;
+      border-color: rgba(248, 212, 227, 0.55);
+    }
+
     .day:hover {
       background: var(--card-hover);
       border-color: var(--border);
@@ -307,6 +353,7 @@
 
     .day.empty {
       background: transparent;
+      border-color: transparent;
       cursor: default;
       pointer-events: none;
     }
@@ -331,9 +378,17 @@
       border: 1px dashed rgba(168, 85, 247, 0.55);
     }
 
+    body.theme-female .day.is-predicted-period {
+      border-color: rgba(219, 39, 119, 0.45);
+    }
+
     .day.has-entry {
       background: var(--accent-soft);
       border-color: rgba(225, 29, 72, 0.35);
+    }
+
+    body.theme-female .day.has-entry {
+      border-color: rgba(236, 72, 153, 0.35);
     }
 
     .day.is-period {
@@ -342,9 +397,17 @@
       border-style: solid;
     }
 
+    body.theme-female .day.is-period {
+      border-color: rgba(219, 39, 119, 0.45);
+    }
+
     .day.has-entry.is-period {
       background: linear-gradient(135deg, var(--accent-soft) 50%, var(--period-soft) 50%);
       border-color: rgba(168, 85, 247, 0.65);
+    }
+
+    body.theme-female .day.has-entry.is-period {
+      border-color: rgba(219, 39, 119, 0.55);
     }
 
     .day-num {
@@ -376,7 +439,7 @@
     .dot.period-dot { background: var(--period); }
     .dot.ov-dot { background: var(--ovulation); }
     .dot.fert-dot { background: var(--fertile); }
-    .dot.sym-dot { background: #38bdf8; }
+    .dot.sym-dot { background: var(--sym-dot); }
 
     .stats {
       display: grid;
@@ -390,6 +453,8 @@
       border-radius: var(--radius);
       padding: 14px;
       text-align: center;
+      box-shadow: var(--shadow);
+      transition: background 0.25s ease, border-color 0.25s ease;
     }
 
     .stat-val {
@@ -410,12 +475,13 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.65);
+      background: var(--modal-backdrop);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 16px;
       z-index: 100;
+      backdrop-filter: blur(2px);
     }
 
     .modal-backdrop.open { display: flex; }
@@ -425,13 +491,14 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       width: 100%;
-      max-width: 480px;
+      max-width: 490px;
       padding: 20px;
       display: flex;
       flex-direction: column;
       gap: 14px;
       max-height: 92vh;
       overflow-y: auto;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
     }
 
     .modal-header {
@@ -466,7 +533,7 @@
     .female-details-box {
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 12px;
       padding: 12px;
       display: none;
       flex-direction: column;
@@ -491,10 +558,13 @@
     }
 
     .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       background: var(--card);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 5px 10px;
+      padding: 6px 10px;
       border-radius: 999px;
       font-size: 0.78rem;
       cursor: pointer;
@@ -508,7 +578,13 @@
     .chip.active {
       background: var(--period-soft);
       border-color: var(--period);
-      color: #e9d5ff;
+      color: var(--chip-active-text);
+      font-weight: 600;
+    }
+
+    .chip-icon {
+      font-size: 0.9rem;
+      line-height: 1;
     }
 
     .entry-list {
@@ -579,7 +655,7 @@
   <div class="app">
     <header>
       <div>
-        <div class="title">Личный календарь</div>
+        <div class="title" id="appTitle">Личный календарь</div>
         <div class="subtitle">Данные хранятся только локально в вашем браузере</div>
       </div>
       <div class="actions">
@@ -672,7 +748,7 @@
           <span class="legend-dot" style="background: var(--ovulation);"></span> Овуляция
         </div>
         <div class="legend-item" id="legendSymptoms" style="display: none;">
-          <span class="legend-dot" style="background: #38bdf8;"></span> Симптомы
+          <span class="legend-dot" style="background: var(--sym-dot);"></span> Симптомы
         </div>
       </div>
       <div class="weekdays">
@@ -702,10 +778,10 @@
         <div>
           <div class="sub-section-title">Сила выделений (месячные)</div>
           <div class="chips" id="flowChips">
-            <button type="button" class="chip" data-flow="spotting">Мажущие</button>
-            <button type="button" class="chip" data-flow="light">Слабые</button>
-            <button type="button" class="chip" data-flow="medium">Средние</button>
-            <button type="button" class="chip" data-flow="heavy">Обильные</button>
+            <button type="button" class="chip" data-flow="spotting"><span class="chip-icon">🩷</span>Мажущие</button>
+            <button type="button" class="chip" data-flow="light"><span class="chip-icon">💧</span>Слабые</button>
+            <button type="button" class="chip" data-flow="medium"><span class="chip-icon">🩸</span>Средние</button>
+            <button type="button" class="chip" data-flow="heavy"><span class="chip-icon">🩸🩸</span>Обильные</button>
           </div>
         </div>
         <div>
@@ -770,25 +846,25 @@
     ];
 
     const SYMPTOMS_LIST = [
-      'Тянет низ живота',
-      'Спазмы',
-      'Головная боль',
-      'Болит грудь',
-      'Вздутие',
-      'Тошнота',
-      'Высыпания',
-      'Отеки',
-      'Упадок сил',
-      'Тяга к сладкому',
-      'Повыш. либидо',
-      'Перепады настроения'
+      { key: 'Тянет низ живота', icon: '😣' },
+      { key: 'Спазмы', icon: '⚡' },
+      { key: 'Головная боль', icon: '🤕' },
+      { key: 'Болит грудь', icon: '💗' },
+      { key: 'Вздутие', icon: '🎈' },
+      { key: 'Тошнота', icon: '🤢' },
+      { key: 'Высыпания', icon: '✨' },
+      { key: 'Отеки', icon: '💧' },
+      { key: 'Упадок сил', icon: '🔋' },
+      { key: 'Тяга к сладкому', icon: '🍫' },
+      { key: 'Повыш. либидо', icon: '🔥' },
+      { key: 'Перепады настроения', icon: '🎭' }
     ];
 
     const FLOW_LABELS = {
-      spotting: 'Мажущие',
-      light: 'Слабые',
-      medium: 'Средние',
-      heavy: 'Обильные'
+      spotting: '🩷 Мажущие',
+      light: '💧 Слабые',
+      medium: '🩸 Средние',
+      heavy: '🩸🩸 Обильные'
     };
 
     let current = new Date();
@@ -808,6 +884,7 @@
       cyclesCount: 0
     };
 
+    const appTitle = document.getElementById('appTitle');
     const monthLabel = document.getElementById('monthLabel');
     const daysGrid = document.getElementById('daysGrid');
     const modalBackdrop = document.getElementById('modalBackdrop');
@@ -829,20 +906,20 @@
     const modeFemaleBtn = document.getElementById('modeFemaleBtn');
     const legendSymptoms = document.getElementById('legendSymptoms');
 
-    // Генерация чипов симптомов
-    SYMPTOMS_LIST.forEach(sym => {
+    // Генерация чипов симптомов с иконками
+    SYMPTOMS_LIST.forEach(({ key, icon }) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'chip';
-      btn.dataset.symptom = sym;
-      btn.textContent = sym;
+      btn.dataset.symptom = key;
+      btn.innerHTML = `<span class="chip-icon">${icon}</span>${key}`;
       btn.addEventListener('click', () => {
         if (!selectedDateKey) return;
         if (!dayMeta[selectedDateKey]) dayMeta[selectedDateKey] = { flow: '', symptoms: [] };
         if (!Array.isArray(dayMeta[selectedDateKey].symptoms)) dayMeta[selectedDateKey].symptoms = [];
-        const idx = dayMeta[selectedDateKey].symptoms.indexOf(sym);
+        const idx = dayMeta[selectedDateKey].symptoms.indexOf(key);
         if (idx >= 0) dayMeta[selectedDateKey].symptoms.splice(idx, 1);
-        else dayMeta[selectedDateKey].symptoms.push(sym);
+        else dayMeta[selectedDateKey].symptoms.push(key);
         cleanupDayMeta(selectedDateKey);
         saveData();
         updateFemaleControls();
@@ -860,7 +937,6 @@
           dayMeta[selectedDateKey].flow = '';
         } else {
           dayMeta[selectedDateKey].flow = flow;
-          // Если указали обильность, автоматически отмечаем день месячных
           periodDays[selectedDateKey] = true;
         }
         cleanupDayMeta(selectedDateKey);
@@ -880,13 +956,14 @@
 
     function applyModeUI() {
       const isFemale = settings.mode === 'female';
+      document.body.classList.toggle('theme-female', isFemale);
+      appTitle.textContent = isFemale ? 'Личный календарь 🌸' : 'Личный календарь';
       modeMaleBtn.classList.toggle('active', !isFemale);
       modeFemaleBtn.classList.toggle('active', isFemale);
       periodLabelText.textContent = isFemale ? '🩸 День месячных' : '🩸 Месячные у партнера';
       femaleDetailsBox.classList.toggle('visible', isFemale);
       legendSymptoms.style.display = isFemale ? 'flex' : 'none';
 
-      // Обновляем список настроений
       const prevVal = entryRating.value;
       const list = isFemale ? FEMALE_MOODS : MALE_MOODS;
       entryRating.innerHTML = '';
@@ -950,8 +1027,6 @@
     }
 
     function computeCycleForecast() {
-      // В женском режиме мажущие выделения (spotting) без других дней не считаются полноценным началом цикла,
-      // но учитываются в группе, если рядом есть дни light/medium/heavy.
       const allKeys = Object.keys(periodDays).filter(k => periodDays[k]).sort();
       const predictedPeriod = new Set();
       const fertileDays = new Set();
@@ -968,7 +1043,6 @@
         return;
       }
 
-      // Группируем последовательные дни в циклы (разрыв > 2 дней = новый цикл)
       const groups = [];
       let currentGroup = [allKeys[0]];
       for (let i = 1; i < allKeys.length; i++) {
@@ -983,22 +1057,17 @@
       }
       groups.push(currentGroup);
 
-      // Для каждого цикла определяем дату начала (если есть light/medium/heavy — берём первый такой день)
       const cycleStarts = [];
       const periodLengths = [];
 
       groups.forEach(groupKeys => {
-        const mainKeys = groupKeys.filter(k => {
-          const flow = dayMeta[k]?.flow;
-          return flow !== 'spotting';
-        });
+        const mainKeys = groupKeys.filter(k => dayMeta[k]?.flow !== 'spotting');
         const useKeys = mainKeys.length > 0 ? mainKeys : groupKeys;
         cycleStarts.push(parseKey(useKeys[0]));
         const len = diffDays(parseKey(useKeys[0]), parseKey(useKeys[useKeys.length - 1])) + 1;
         if (len >= 2 && len <= 10) periodLengths.push(len);
       });
 
-      // Взвешенное среднее для длины цикла (последним циклам — больший вес)
       let avgCycle = settings.cycleLength;
       let isAuto = false;
       const validDiffs = [];
@@ -1012,7 +1081,7 @@
         let weightedSum = 0;
         let weightTotal = 0;
         recent.forEach((val, idx) => {
-          const w = idx + 1; // более свежий цикл важнее
+          const w = idx + 1;
           weightedSum += val * w;
           weightTotal += w;
         });
@@ -1020,7 +1089,6 @@
         isAuto = true;
       }
 
-      // Средняя длительность месячных (если есть данные)
       let avgPeriod = settings.periodLength;
       if (periodLengths.length > 0 && isAuto) {
         const recentP = periodLengths.slice(-6);
@@ -1227,7 +1295,7 @@
       const statuses = [];
       const flow = dayMeta[selectedDateKey]?.flow;
       if (isPeriod) {
-        statuses.push(flow ? `🩸 Месячные (${FLOW_LABELS[flow]})` : '🩸 Отмечен день месячных');
+        statuses.push(flow ? `Месячные (${FLOW_LABELS[flow]})` : '🩸 Отмечен день месячных');
       } else if (cycleForecast.predictedPeriod.has(selectedDateKey)) {
         statuses.push('🔮 Прогнозируемый день месячных');
       }
@@ -1379,7 +1447,7 @@
       if (e.target === modalBackdrop) closeModal();
     });
 
-    // Экспорт JSON (v4 с режимом, силой выделений и симптомами)
+    // Экспорт JSON (v4 совместимый)
     document.getElementById('exportBtn').addEventListener('click', () => {
       const backup = {
         version: 4,
