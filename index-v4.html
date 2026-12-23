@@ -39,7 +39,7 @@
 
     .app {
       width: 100%;
-      max-width: 740px;
+      max-width: 760px;
       display: flex;
       flex-direction: column;
       gap: 20px;
@@ -67,6 +67,33 @@
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .mode-switcher {
+      display: inline-flex;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .mode-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #fff;
     }
 
     button {
@@ -349,6 +376,7 @@
     .dot.period-dot { background: var(--period); }
     .dot.ov-dot { background: var(--ovulation); }
     .dot.fert-dot { background: var(--fertile); }
+    .dot.sym-dot { background: #38bdf8; }
 
     .stats {
       display: grid;
@@ -397,12 +425,12 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       width: 100%;
-      max-width: 440px;
+      max-width: 480px;
       padding: 20px;
       display: flex;
       flex-direction: column;
       gap: 14px;
-      max-height: 90vh;
+      max-height: 92vh;
       overflow-y: auto;
     }
 
@@ -433,6 +461,54 @@
       border-radius: 10px;
       padding: 10px 12px;
       gap: 10px;
+    }
+
+    .female-details-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .female-details-box.visible {
+      display: flex;
+    }
+
+    .sub-section-title {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .chip:hover {
+      background: var(--card-hover);
+    }
+
+    .chip.active {
+      background: var(--period-soft);
+      border-color: var(--period);
+      color: #e9d5ff;
     }
 
     .entry-list {
@@ -507,6 +583,10 @@
         <div class="subtitle">Данные хранятся только локально в вашем браузере</div>
       </div>
       <div class="actions">
+        <div class="mode-switcher" role="group" aria-label="Режим календаря">
+          <button type="button" class="mode-btn" id="modeMaleBtn">Мужской</button>
+          <button type="button" class="mode-btn" id="modeFemaleBtn">Женский</button>
+        </div>
         <button id="exportBtn">Экспорт JSON</button>
         <button id="importBtn">Импорт JSON</button>
         <input type="file" id="importFile" accept=".json" hidden>
@@ -564,7 +644,7 @@
             Длительность месячных (дн.):
             <input type="number" id="periodLenInput" min="2" max="10" value="5">
           </label>
-          <span style="margin-left: auto; font-size: 0.78rem;">Авто-расчёт при ≥2 циклах</span>
+          <span style="margin-left: auto; font-size: 0.78rem;" id="cycleAlgoHint">Взвешенный авто-расчёт при ≥2 циклах</span>
         </div>
       </div>
     </div>
@@ -591,6 +671,9 @@
         <div class="legend-item">
           <span class="legend-dot" style="background: var(--ovulation);"></span> Овуляция
         </div>
+        <div class="legend-item" id="legendSymptoms" style="display: none;">
+          <span class="legend-dot" style="background: #38bdf8;"></span> Симптомы
+        </div>
       </div>
       <div class="weekdays">
         <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
@@ -610,8 +693,25 @@
       <div class="modal-status" id="modalCycleStatus"></div>
 
       <div class="period-toggle-box">
-        <span style="font-size: 0.9rem;">🩸 Месячные у партнера</span>
+        <span style="font-size: 0.9rem;" id="periodLabelText">🩸 Месячные у партнера</span>
         <button type="button" id="togglePeriodBtn" class="period-btn">Отметить</button>
+      </div>
+
+      <!-- Расширенный блок для женского режима -->
+      <div class="female-details-box" id="femaleDetailsBox">
+        <div>
+          <div class="sub-section-title">Сила выделений (месячные)</div>
+          <div class="chips" id="flowChips">
+            <button type="button" class="chip" data-flow="spotting">Мажущие</button>
+            <button type="button" class="chip" data-flow="light">Слабые</button>
+            <button type="button" class="chip" data-flow="medium">Средние</button>
+            <button type="button" class="chip" data-flow="heavy">Обильные</button>
+          </div>
+        </div>
+        <div>
+          <div class="sub-section-title">Симптомы дня</div>
+          <div class="chips" id="symptomChips"></div>
+        </div>
       </div>
 
       <div class="entry-list" id="entryList"></div>
@@ -627,12 +727,7 @@
         </label>
         <label>
           Оценка / настроение
-          <select id="entryRating">
-            <option value="🔥 Отлично">🔥 Отлично</option>
-            <option value="😊 Хорошо">😊 Хорошо</option>
-            <option value="🙂 Нормально">🙂 Нормально</option>
-            <option value="😐 Так себе">😐 Так себе</option>
-          </select>
+          <select id="entryRating"></select>
         </label>
         <label>
           Заметка (необязательно)
@@ -647,15 +742,71 @@
     const STORAGE_KEY = 'private_intimacy_calendar_v1';
     const PERIOD_KEY = 'private_partner_period_v1';
     const SETTINGS_KEY = 'private_cycle_settings_v1';
+    const DAY_META_KEY = 'private_day_meta_v1';
 
     let data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
     let periodDays = JSON.parse(localStorage.getItem(PERIOD_KEY) || '{}');
-    let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{"cycleLength":28,"periodLength":5}');
+    let dayMeta = JSON.parse(localStorage.getItem(DAY_META_KEY) || '{}');
+    let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{"cycleLength":28,"periodLength":5,"mode":"male"}');
+    if (!settings.mode) settings.mode = 'male';
+
+    const MALE_MOODS = [
+      '🔥 Отлично',
+      '😊 Хорошо',
+      '🙂 Нормально',
+      '😐 Так себе'
+    ];
+
+    const FEMALE_MOODS = [
+      '🔥 Отлично / Энергично',
+      '😊 Хорошо / Спокойно',
+      '😍 Нежность / Близость',
+      '🙂 Нормально',
+      '😴 Усталость / Сонливость',
+      '😢 Грусть / Слезы',
+      '😠 Раздражение',
+      '😰 Тревога / Стресс',
+      '😐 Так себе'
+    ];
+
+    const SYMPTOMS_LIST = [
+      'Тянет низ живота',
+      'Спазмы',
+      'Головная боль',
+      'Болит грудь',
+      'Вздутие',
+      'Тошнота',
+      'Высыпания',
+      'Отеки',
+      'Упадок сил',
+      'Тяга к сладкому',
+      'Повыш. либидо',
+      'Перепады настроения'
+    ];
+
+    const FLOW_LABELS = {
+      spotting: 'Мажущие',
+      light: 'Слабые',
+      medium: 'Средние',
+      heavy: 'Обильные'
+    };
 
     let current = new Date();
     current.setDate(1);
     let selectedDateKey = null;
-    let cycleForecast = { predictedPeriod: new Set(), fertileDays: new Set(), ovulationDays: new Set(), nextPeriod: null, nextOvulation: null, nextFertileStart: null, nextFertileEnd: null, avgCycle: 28, avgPeriod: 5, isAuto: false };
+    let cycleForecast = {
+      predictedPeriod: new Set(),
+      fertileDays: new Set(),
+      ovulationDays: new Set(),
+      nextPeriod: null,
+      nextOvulation: null,
+      nextFertileStart: null,
+      nextFertileEnd: null,
+      avgCycle: 28,
+      avgPeriod: 5,
+      isAuto: false,
+      cyclesCount: 0
+    };
 
     const monthLabel = document.getElementById('monthLabel');
     const daysGrid = document.getElementById('daysGrid');
@@ -664,11 +815,101 @@
     const modalCycleStatus = document.getElementById('modalCycleStatus');
     const entryList = document.getElementById('entryList');
     const entryForm = document.getElementById('entryForm');
+    const entryRating = document.getElementById('entryRating');
     const togglePeriodBtn = document.getElementById('togglePeriodBtn');
+    const periodLabelText = document.getElementById('periodLabelText');
     const cycleLenInput = document.getElementById('cycleLenInput');
     const periodLenInput = document.getElementById('periodLenInput');
     const cyclePanel = document.getElementById('cyclePanel');
     const toggleCycleBtn = document.getElementById('toggleCycleBtn');
+    const femaleDetailsBox = document.getElementById('femaleDetailsBox');
+    const symptomChipsEl = document.getElementById('symptomChips');
+    const flowChipsEl = document.getElementById('flowChips');
+    const modeMaleBtn = document.getElementById('modeMaleBtn');
+    const modeFemaleBtn = document.getElementById('modeFemaleBtn');
+    const legendSymptoms = document.getElementById('legendSymptoms');
+
+    // Генерация чипов симптомов
+    SYMPTOMS_LIST.forEach(sym => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip';
+      btn.dataset.symptom = sym;
+      btn.textContent = sym;
+      btn.addEventListener('click', () => {
+        if (!selectedDateKey) return;
+        if (!dayMeta[selectedDateKey]) dayMeta[selectedDateKey] = { flow: '', symptoms: [] };
+        if (!Array.isArray(dayMeta[selectedDateKey].symptoms)) dayMeta[selectedDateKey].symptoms = [];
+        const idx = dayMeta[selectedDateKey].symptoms.indexOf(sym);
+        if (idx >= 0) dayMeta[selectedDateKey].symptoms.splice(idx, 1);
+        else dayMeta[selectedDateKey].symptoms.push(sym);
+        cleanupDayMeta(selectedDateKey);
+        saveData();
+        updateFemaleControls();
+      });
+      symptomChipsEl.appendChild(btn);
+    });
+
+    // Обработчики чипов силы месячных
+    flowChipsEl.querySelectorAll('.chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!selectedDateKey) return;
+        const flow = btn.dataset.flow;
+        if (!dayMeta[selectedDateKey]) dayMeta[selectedDateKey] = { flow: '', symptoms: [] };
+        if (dayMeta[selectedDateKey].flow === flow) {
+          dayMeta[selectedDateKey].flow = '';
+        } else {
+          dayMeta[selectedDateKey].flow = flow;
+          // Если указали обильность, автоматически отмечаем день месячных
+          periodDays[selectedDateKey] = true;
+        }
+        cleanupDayMeta(selectedDateKey);
+        saveData();
+        updatePeriodButton();
+        updateFemaleControls();
+      });
+    });
+
+    function cleanupDayMeta(key) {
+      const m = dayMeta[key];
+      if (!m) return;
+      const hasFlow = Boolean(m.flow);
+      const hasSymptoms = Array.isArray(m.symptoms) && m.symptoms.length > 0;
+      if (!hasFlow && !hasSymptoms) delete dayMeta[key];
+    }
+
+    function applyModeUI() {
+      const isFemale = settings.mode === 'female';
+      modeMaleBtn.classList.toggle('active', !isFemale);
+      modeFemaleBtn.classList.toggle('active', isFemale);
+      periodLabelText.textContent = isFemale ? '🩸 День месячных' : '🩸 Месячные у партнера';
+      femaleDetailsBox.classList.toggle('visible', isFemale);
+      legendSymptoms.style.display = isFemale ? 'flex' : 'none';
+
+      // Обновляем список настроений
+      const prevVal = entryRating.value;
+      const list = isFemale ? FEMALE_MOODS : MALE_MOODS;
+      entryRating.innerHTML = '';
+      list.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item;
+        opt.textContent = item;
+        entryRating.appendChild(opt);
+      });
+      if (list.includes(prevVal)) entryRating.value = prevVal;
+    }
+
+    modeMaleBtn.addEventListener('click', () => {
+      settings.mode = 'male';
+      applyModeUI();
+      saveData();
+    });
+
+    modeFemaleBtn.addEventListener('click', () => {
+      settings.mode = 'female';
+      applyModeUI();
+      saveData();
+    });
 
     toggleCycleBtn.addEventListener('click', () => {
       const isCollapsed = cyclePanel.classList.toggle('collapsed');
@@ -709,58 +950,84 @@
     }
 
     function computeCycleForecast() {
-      const activeKeys = Object.keys(periodDays).filter(k => periodDays[k]).sort();
+      // В женском режиме мажущие выделения (spotting) без других дней не считаются полноценным началом цикла,
+      // но учитываются в группе, если рядом есть дни light/medium/heavy.
+      const allKeys = Object.keys(periodDays).filter(k => periodDays[k]).sort();
       const predictedPeriod = new Set();
       const fertileDays = new Set();
       const ovulationDays = new Set();
 
-      if (activeKeys.length === 0) {
+      if (allKeys.length === 0) {
         cycleForecast = {
           predictedPeriod, fertileDays, ovulationDays,
           nextPeriod: null, nextOvulation: null,
           nextFertileStart: null, nextFertileEnd: null,
-          avgCycle: settings.cycleLength, avgPeriod: settings.periodLength, isAuto: false
+          avgCycle: settings.cycleLength, avgPeriod: settings.periodLength, isAuto: false, cyclesCount: 0
         };
         updateCyclePanel();
         return;
       }
 
-      // Группируем последовательные отмеченные дни в отдельные циклы (разрыв > 2 дней = новый цикл)
+      // Группируем последовательные дни в циклы (разрыв > 2 дней = новый цикл)
       const groups = [];
-      let currentGroup = [parseKey(activeKeys[0])];
-      for (let i = 1; i < activeKeys.length; i++) {
-        const d = parseKey(activeKeys[i]);
-        const prev = currentGroup[currentGroup.length - 1];
+      let currentGroup = [allKeys[0]];
+      for (let i = 1; i < allKeys.length; i++) {
+        const d = parseKey(allKeys[i]);
+        const prev = parseKey(currentGroup[currentGroup.length - 1]);
         if (diffDays(prev, d) <= 2) {
-          currentGroup.push(d);
+          currentGroup.push(allKeys[i]);
         } else {
           groups.push(currentGroup);
-          currentGroup = [d];
+          currentGroup = [allKeys[i]];
         }
       }
       groups.push(currentGroup);
 
-      // Средняя длина цикла (если есть >= 2 начал циклов в диапазоне 18..45 дн.)
-      const starts = groups.map(g => g[0]);
+      // Для каждого цикла определяем дату начала (если есть light/medium/heavy — берём первый такой день)
+      const cycleStarts = [];
+      const periodLengths = [];
+
+      groups.forEach(groupKeys => {
+        const mainKeys = groupKeys.filter(k => {
+          const flow = dayMeta[k]?.flow;
+          return flow !== 'spotting';
+        });
+        const useKeys = mainKeys.length > 0 ? mainKeys : groupKeys;
+        cycleStarts.push(parseKey(useKeys[0]));
+        const len = diffDays(parseKey(useKeys[0]), parseKey(useKeys[useKeys.length - 1])) + 1;
+        if (len >= 2 && len <= 10) periodLengths.push(len);
+      });
+
+      // Взвешенное среднее для длины цикла (последним циклам — больший вес)
       let avgCycle = settings.cycleLength;
       let isAuto = false;
-
-      if (starts.length >= 2) {
-        const diffs = [];
-        for (let i = 1; i < starts.length; i++) {
-          const delta = diffDays(starts[i - 1], starts[i]);
-          if (delta >= 18 && delta <= 45) diffs.push(delta);
-        }
-        if (diffs.length > 0) {
-          avgCycle = Math.round(diffs.reduce((a, b) => a + b, 0) / diffs.length);
-          isAuto = true;
-        }
+      const validDiffs = [];
+      for (let i = 1; i < cycleStarts.length; i++) {
+        const delta = diffDays(cycleStarts[i - 1], cycleStarts[i]);
+        if (delta >= 18 && delta <= 45) validDiffs.push(delta);
       }
 
-      const avgPeriod = settings.periodLength;
-      const lastStart = starts[starts.length - 1];
+      if (validDiffs.length > 0) {
+        const recent = validDiffs.slice(-6);
+        let weightedSum = 0;
+        let weightTotal = 0;
+        recent.forEach((val, idx) => {
+          const w = idx + 1; // более свежий цикл важнее
+          weightedSum += val * w;
+          weightTotal += w;
+        });
+        avgCycle = Math.round(weightedSum / weightTotal);
+        isAuto = true;
+      }
 
-      // Рассчитываем прогноз на 4 будущих цикла вперёд
+      // Средняя длительность месячных (если есть данные)
+      let avgPeriod = settings.periodLength;
+      if (periodLengths.length > 0 && isAuto) {
+        const recentP = periodLengths.slice(-6);
+        avgPeriod = Math.round(recentP.reduce((a, b) => a + b, 0) / recentP.length);
+      }
+
+      const lastStart = cycleStarts[cycleStarts.length - 1];
       let nextPeriod = null;
       let nextOvulation = null;
       let nextFertileStart = null;
@@ -775,18 +1042,15 @@
         const fertileStart = addDays(ovulationDate, -5);
         const fertileEnd = addDays(ovulationDate, 1);
 
-        // Прогнозируемые дни месячных (для c >= 1)
         if (c >= 1) {
           for (let p = 0; p < avgPeriod; p++) {
-            const pDate = addDays(cycleStart, p);
-            predictedPeriod.add(dateToKey(pDate));
+            predictedPeriod.add(dateToKey(addDays(cycleStart, p)));
           }
           if (!nextPeriod && cycleStart >= addDays(today, -avgPeriod)) {
             nextPeriod = cycleStart;
           }
         }
 
-        // Овуляция и фертильное окно
         ovulationDays.add(dateToKey(ovulationDate));
         for (let f = -5; f <= 1; f++) {
           fertileDays.add(dateToKey(addDays(ovulationDate, f)));
@@ -802,16 +1066,18 @@
       cycleForecast = {
         predictedPeriod, fertileDays, ovulationDays,
         nextPeriod, nextOvulation, nextFertileStart, nextFertileEnd,
-        avgCycle, avgPeriod, isAuto
+        avgCycle, avgPeriod, isAuto, cyclesCount: validDiffs.length + 1
       };
       updateCyclePanel();
     }
 
     function updateCyclePanel() {
       const srcEl = document.getElementById('cycleCalcSource');
-      srcEl.textContent = cycleForecast.isAuto
-        ? `Авто-расчёт: цикл ~${cycleForecast.avgCycle} дн.`
-        : `По настройкам: цикл ${cycleForecast.avgCycle} дн.`;
+      if (cycleForecast.isAuto) {
+        srcEl.textContent = `Авто-расчёт: цикл ~${cycleForecast.avgCycle} дн. / мес. ~${cycleForecast.avgPeriod} дн.`;
+      } else {
+        srcEl.textContent = `По настройкам: цикл ${cycleForecast.avgCycle} дн. / мес. ${cycleForecast.avgPeriod} дн.`;
+      }
 
       document.getElementById('nextPeriodText').textContent = cycleForecast.nextPeriod
         ? formatShortDate(cycleForecast.nextPeriod)
@@ -830,6 +1096,7 @@
     function saveData() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       localStorage.setItem(PERIOD_KEY, JSON.stringify(periodDays));
+      localStorage.setItem(DAY_META_KEY, JSON.stringify(dayMeta));
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
       computeCycleForecast();
       renderCalendar();
@@ -843,11 +1110,12 @@
       daysGrid.innerHTML = '';
 
       const firstDay = new Date(y, m, 1);
-      const startOffset = (firstDay.getDay() + 6) % 7; // Пн = 0
+      const startOffset = (firstDay.getDay() + 6) % 7;
       const daysInMonth = new Date(y, m + 1, 0).getDate();
 
       const today = new Date();
       const todayKey = formatKey(today.getFullYear(), today.getMonth(), today.getDate());
+      const isFemale = settings.mode === 'female';
 
       for (let i = 0; i < startOffset; i++) {
         const empty = document.createElement('div');
@@ -859,6 +1127,8 @@
         const key = formatKey(y, m, d);
         const entries = data[key] || [];
         const isPeriod = Boolean(periodDays[key]);
+        const meta = dayMeta[key];
+        const hasSymptoms = isFemale && meta && Array.isArray(meta.symptoms) && meta.symptoms.length > 0;
         const isPredicted = !isPeriod && cycleForecast.predictedPeriod.has(key);
         const isOvulation = !isPeriod && cycleForecast.ovulationDays.has(key);
         const isFertile = !isPeriod && !isOvulation && cycleForecast.fertileDays.has(key);
@@ -885,7 +1155,7 @@
           cell.appendChild(tag);
         }
 
-        if (entries.length > 0 || isPeriod || isOvulation || isFertile) {
+        if (entries.length > 0 || isPeriod || isOvulation || isFertile || hasSymptoms) {
           const dots = document.createElement('div');
           dots.className = 'dots';
           if (isPeriod) {
@@ -901,7 +1171,13 @@
             fDot.className = 'dot fert-dot';
             dots.appendChild(fDot);
           }
-          const count = Math.min(entries.length, 4);
+          if (hasSymptoms) {
+            const sDot = document.createElement('span');
+            sDot.className = 'dot sym-dot';
+            sDot.title = 'Есть симптомы';
+            dots.appendChild(sDot);
+          }
+          const count = Math.min(entries.length, 3);
           for (let i = 0; i < count; i++) {
             const dot = document.createElement('span');
             dot.className = 'dot';
@@ -949,10 +1225,17 @@
       togglePeriodBtn.textContent = isPeriod ? 'Отмечено ✓' : 'Отметить';
 
       const statuses = [];
-      if (isPeriod) statuses.push('🩸 Отмечен день месячных');
-      else if (cycleForecast.predictedPeriod.has(selectedDateKey)) statuses.push('🔮 Прогнозируемый день месячных');
-      if (cycleForecast.ovulationDays.has(selectedDateKey)) statuses.push('🥚 Предполагаемая овуляция');
-      else if (cycleForecast.fertileDays.has(selectedDateKey)) statuses.push('🌿 Фертильное окно (повышенная вероятность)');
+      const flow = dayMeta[selectedDateKey]?.flow;
+      if (isPeriod) {
+        statuses.push(flow ? `🩸 Месячные (${FLOW_LABELS[flow]})` : '🩸 Отмечен день месячных');
+      } else if (cycleForecast.predictedPeriod.has(selectedDateKey)) {
+        statuses.push('🔮 Прогнозируемый день месячных');
+      }
+      if (cycleForecast.ovulationDays.has(selectedDateKey)) {
+        statuses.push('🥚 Предполагаемая овуляция');
+      } else if (cycleForecast.fertileDays.has(selectedDateKey)) {
+        statuses.push('🌿 Фертильное окно');
+      }
 
       if (statuses.length > 0) {
         modalCycleStatus.style.display = 'block';
@@ -960,6 +1243,17 @@
       } else {
         modalCycleStatus.style.display = 'none';
       }
+    }
+
+    function updateFemaleControls() {
+      if (!selectedDateKey) return;
+      const meta = dayMeta[selectedDateKey] || { flow: '', symptoms: [] };
+      flowChipsEl.querySelectorAll('.chip').forEach(btn => {
+        btn.classList.toggle('active', meta.flow === btn.dataset.flow);
+      });
+      symptomChipsEl.querySelectorAll('.chip').forEach(btn => {
+        btn.classList.toggle('active', Array.isArray(meta.symptoms) && meta.symptoms.includes(btn.dataset.symptom));
+      });
     }
 
     function openModal(key) {
@@ -975,6 +1269,7 @@
       document.getElementById('entryNote').value = '';
 
       updatePeriodButton();
+      updateFemaleControls();
       renderEntries();
       modalBackdrop.classList.add('open');
     }
@@ -988,11 +1283,16 @@
       if (!selectedDateKey) return;
       if (periodDays[selectedDateKey]) {
         delete periodDays[selectedDateKey];
+        if (dayMeta[selectedDateKey]) {
+          dayMeta[selectedDateKey].flow = '';
+          cleanupDayMeta(selectedDateKey);
+        }
       } else {
         periodDays[selectedDateKey] = true;
       }
       saveData();
       updatePeriodButton();
+      updateFemaleControls();
     });
 
     cycleLenInput.addEventListener('change', () => {
@@ -1023,7 +1323,7 @@
         el.className = 'entry-item';
         el.innerHTML = `
           <div class="entry-meta">
-            <div><strong>${item.time}</strong> · ${item.protected ? 'С защитой' : 'Без защиты'} · ${item.rating}</div>
+            <div><strong>${item.time}</strong> · ${item.protected ? 'С защитой' : 'Без защиты'} · ${escapeHtml(item.rating)}</div>
             ${item.note ? `<div class="entry-note">${escapeHtml(item.note)}</div>` : ''}
           </div>
           <button type="button" data-idx="${index}">Удалить</button>
@@ -1039,7 +1339,7 @@
     }
 
     function escapeHtml(str) {
-      return str.replace(/[&<>"']/g, c => ({
+      return String(str).replace(/[&<>"']/g, c => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
       })[c]);
     }
@@ -1051,7 +1351,7 @@
       const entry = {
         time: document.getElementById('entryTime').value,
         protected: document.getElementById('entryProtected').checked,
-        rating: document.getElementById('entryRating').value,
+        rating: entryRating.value,
         note: document.getElementById('entryNote').value.trim()
       };
 
@@ -1079,12 +1379,13 @@
       if (e.target === modalBackdrop) closeModal();
     });
 
-    // Экспорт JSON (v3 с настройками цикла)
+    // Экспорт JSON (v4 с режимом, силой выделений и симптомами)
     document.getElementById('exportBtn').addEventListener('click', () => {
       const backup = {
-        version: 3,
+        version: 4,
         entries: data,
         periodDays: periodDays,
+        dayMeta: dayMeta,
         settings: settings
       };
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
@@ -1096,7 +1397,7 @@
       URL.revokeObjectURL(url);
     });
 
-    // Импорт JSON (поддержка v1, v2 и v3)
+    // Импорт JSON (поддержка v1–v4)
     const importFile = document.getElementById('importFile');
     document.getElementById('importBtn').addEventListener('click', () => importFile.click());
     importFile.addEventListener('change', (e) => {
@@ -1110,14 +1411,16 @@
             if (imported.version >= 2 && imported.entries) {
               data = imported.entries;
               periodDays = imported.periodDays || {};
+              dayMeta = imported.dayMeta || {};
               if (imported.settings) {
-                settings = imported.settings;
+                settings = Object.assign({ cycleLength: 28, periodLength: 5, mode: 'male' }, imported.settings);
                 cycleLenInput.value = settings.cycleLength || 28;
                 periodLenInput.value = settings.periodLength || 5;
               }
             } else {
               data = imported;
             }
+            applyModeUI();
             saveData();
             alert('Данные успешно импортированы.');
           }
@@ -1129,6 +1432,7 @@
       importFile.value = '';
     });
 
+    applyModeUI();
     computeCycleForecast();
     renderCalendar();
     updateStats();
