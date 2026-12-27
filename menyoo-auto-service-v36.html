@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Menyoo Auto Service — База клиентов (v35.5)</title>
+<title>Menyoo Auto Service — База клиентов (v36.0)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bad+Script&family=Comfortaa:wght@500;700&family=Cormorant+Garamond:ital,wght@0,700;1,700&family=EB+Garamond:wght@600;800&family=Fira+Code:wght@400;700&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;700&family=Kelly+Slab&family=Lobster&family=Marck+Script&family=Montserrat:ital,wght@0,500;0,700;0,900;1,700&family=Neucha&family=Oswald:wght@500;700&family=Pacifico&family=Playfair+Display:ital,wght@0,700;1,700&family=Press+Start+2P&family=PT+Mono&family=PT+Sans+Narrow:wght@400;700&family=Roboto+Condensed:ital,wght@0,400;0,700;1,700&family=Roboto:wght@400;500;700&family=Rubik:wght@400;600;700&family=Russo+One&family=Shantell+Sans:wght@500;700&family=Sofia+Sans+Extra+Condensed:wght@700;900&family=Tinos:wght@400;700&family=Unbounded:wght@500;700;900&family=Yanone+Kaffeesatz:wght@500;700&display=swap&subset=cyrillic" rel="stylesheet">
@@ -3845,10 +3845,13 @@
     }
   }
 
-  function saveCustomThemesList(list) {
+  function saveCustomThemesList(list, skipSync) {
     try {
       localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(list));
     } catch (e) {}
+    if (!skipSync && window.menyooFirebaseSync && typeof window.menyooFirebaseSync.onLocalStylesSave === "function") {
+      window.menyooFirebaseSync.onLocalStylesSave(list);
+    }
   }
 
   function renderCustomThemeButtons(activeName) {
@@ -4085,7 +4088,10 @@
     deleteConfirmArmed = false;
     deleteCustomThemeBtn.textContent = "Удалить выбранный свой стиль";
     var customs = loadCustomThemes().filter(function (t) { return t.id !== current; });
-    saveCustomThemesList(customs);
+    saveCustomThemesList(customs, true);
+    if (window.menyooFirebaseSync && typeof window.menyooFirebaseSync.onLocalStyleDelete === "function") {
+      window.menyooFirebaseSync.onLocalStyleDelete(current);
+    }
     applyTheme("menyoo");
     showToast("Свой стиль удалён");
   });
@@ -5687,6 +5693,19 @@
       clients = Array.isArray(nextList) ? nextList : [];
       _origSaveClients();
       renderClients();
+    },
+    getCustomThemes: function () { return loadCustomThemes().slice(); },
+    setCustomThemesAndRender: function (nextList) {
+      var safeList = Array.isArray(nextList) ? nextList : [];
+      saveCustomThemesList(safeList, true);
+      var currentStyle = "";
+      try { currentStyle = localStorage.getItem(STYLE_KEY) || ""; } catch (e) {}
+      if (currentStyle.indexOf("custom_") === 0) {
+        var stillExists = safeList.some(function (t) { return t.id === currentStyle; });
+        applyTheme(stillExists ? currentStyle : "menyoo");
+      } else {
+        renderCustomThemeButtons(currentStyle);
+      }
     }
   };
 })();
@@ -5732,6 +5751,7 @@
   const logoutBtn = document.getElementById("fbLogoutBtn");
 
   let unsubscribe = null;
+  let unsubscribeStyles = null;
   let suppressPush = false;
   const pendingWrites = new Map();
 
@@ -5810,6 +5830,67 @@
     }
   }
 
+  function docIdForStyle(item) {
+    const raw = String(item.id || item.name || "").trim();
+    return raw.replace(/[^a-zA-Z0-9_-]/g, "_") || crypto.randomUUID();
+  }
+
+  function mergeStyles(localList, remoteList) {
+    const map = new Map();
+    for (const item of (localList || [])) {
+      if (!item || !item.id) continue;
+      const key = docIdForStyle(item);
+      map.set(key, { ...item, id: item.id || key, updatedAt: item.updatedAt || 0 });
+    }
+    for (const remote of (remoteList || [])) {
+      if (!remote || !remote.id) continue;
+      const key = docIdForStyle(remote);
+      const cur = map.get(key);
+      const rTime = toMillis(remote.updatedAt);
+      const lTime = cur ? toMillis(cur.updatedAt) : -1;
+      if (!cur || rTime >= lTime) {
+        map.set(key, { ...cur, ...remote, id: remote.id || key, updatedAt: rTime || Date.now() });
+      }
+    }
+    return Array.from(map.values());
+  }
+
+  async function pushStyle(item) {
+    const user = auth.currentUser;
+    if (!user || !item || !item.id) return;
+    const id = docIdForStyle(item);
+    const now = Date.now();
+    const payload = {
+      ...item,
+      id,
+      updatedAt: now,
+      updatedBy: user.email || user.uid,
+      serverUpdatedAt: serverTimestamp()
+    };
+    pendingWrites.set("style_" + id, now);
+    try {
+      await setDoc(doc(db, "styles", id), payload, { merge: true });
+      setCloudStatus(`В сети: ${user.email}`, true);
+    } catch (err) {
+      console.error("Firestore styles setDoc error:", err);
+      setCloudStatus("Ошибка записи стиля (кэш OK)", false);
+    }
+  }
+
+  async function deleteStyleRemote(id) {
+    const user = auth.currentUser;
+    if (!user || !id) return;
+    const cleanId = String(id).replace(/[^a-zA-Z0-9_-]/g, "_");
+    pendingWrites.set("style_" + cleanId, Date.now());
+    try {
+      await deleteDoc(doc(db, "styles", cleanId));
+      setCloudStatus(`В сети: ${user.email}`, true);
+    } catch (err) {
+      console.error("Firestore styles deleteDoc error:", err);
+      setCloudStatus("Ошибка удаления стиля", false);
+    }
+  }
+
   window.menyooFirebaseSync = {
     onLocalSave(list) {
       if (suppressPush || !auth.currentUser) return;
@@ -5818,6 +5899,14 @@
     onLocalDelete(id) {
       if (suppressPush || !auth.currentUser) return;
       deleteClient(id);
+    },
+    onLocalStylesSave(list) {
+      if (suppressPush || !auth.currentUser) return;
+      (list || []).forEach((item) => pushStyle(item));
+    },
+    onLocalStyleDelete(id) {
+      if (suppressPush || !auth.currentUser) return;
+      deleteStyleRemote(id);
     }
   };
 
@@ -5846,6 +5935,10 @@
     if (unsubscribe) {
       unsubscribe();
       unsubscribe = null;
+    }
+    if (unsubscribeStyles) {
+      unsubscribeStyles();
+      unsubscribeStyles = null;
     }
     if (!user) {
       loginBtn?.classList.remove("is-hidden");
@@ -5884,6 +5977,35 @@
       (err) => {
         console.error("Firestore snapshot error:", err);
         setCloudStatus("Нет доступа (Rules)", false);
+      }
+    );
+
+    unsubscribeStyles = onSnapshot(
+      collection(db, "styles"),
+      (snap) => {
+        const now = Date.now();
+        snap.docChanges().forEach((change) => {
+          const id = "style_" + change.doc.id;
+          const ts = pendingWrites.get(id);
+          if (ts && now - ts < 3000 && !change.doc.metadata.hasPendingWrites) {
+            pendingWrites.delete(id);
+          }
+        });
+        const remoteStyles = [];
+        snap.forEach((d) => remoteStyles.push({ id: d.id, ...d.data() }));
+
+        const api = window.menyooAppBridge;
+        if (!api || typeof api.getCustomThemes !== "function") return;
+        suppressPush = true;
+        try {
+          const mergedStyles = mergeStyles(api.getCustomThemes(), remoteStyles);
+          api.setCustomThemesAndRender(mergedStyles);
+        } finally {
+          suppressPush = false;
+        }
+      },
+      (err) => {
+        console.error("Firestore styles snapshot error:", err);
       }
     );
   });
