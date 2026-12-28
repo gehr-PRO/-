@@ -1,9 +1,12 @@
-const CACHE_NAME = 'block-blast-pwa-v4';
+const CACHE_NAME = 'block-blast-pwa-v6';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './icon.svg'
+  './questions.json',
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
