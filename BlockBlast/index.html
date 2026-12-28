@@ -149,6 +149,35 @@
       touch-action: none;
     }
     canvas#board { width: 100%; height: 100%; display: block; }
+    #ghost-grid {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+    }
+    .ghost-line {
+      position: absolute;
+      background: rgba(255, 209, 92, 0.28);
+      border: 1px solid rgba(255, 209, 92, 0.85);
+      border-radius: 6px;
+      pointer-events: none;
+    }
+    .ghost-cell {
+      position: absolute;
+      border-radius: 7px;
+      pointer-events: none;
+      box-sizing: border-box;
+    }
+    .ghost-cell.target-ok {
+      background: rgba(56, 226, 168, 0.38);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 0 14px rgba(255, 255, 255, 0.85);
+    }
+    .ghost-cell.target-bad {
+      border: 2px dashed rgba(255, 93, 122, 0.95);
+      background: rgba(255, 93, 122, 0.22);
+    }
     .dock {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -441,6 +470,7 @@
 
     <div class="board-wrap" id="board-wrap">
       <canvas id="board"></canvas>
+      <div id="ghost-grid" aria-hidden="true"></div>
     </div>
 
     <section class="dock" aria-label="Док фигур">
@@ -667,6 +697,74 @@
       const boardCtx = boardCanvas.getContext('2d');
       const dragCanvas = document.getElementById('drag-layer');
       const dragCtx = dragCanvas.getContext('2d');
+      const ghostGrid = document.getElementById('ghost-grid');
+      function clearGhostGrid() {
+        if (ghostGrid) ghostGrid.innerHTML = '';
+      }
+      function syncGhostGrid(piece, target, rawRow, rawCol, cellSize) {
+        if (!ghostGrid) return;
+        ghostGrid.innerHTML = '';
+        if (!piece || !cellSize) return;
+        const frag = document.createDocumentFragment();
+        if (target) {
+          const { row, col } = target;
+          const preview = computePreviewLines(piece.matrix, row, col);
+          preview.rows.forEach(r => {
+            const line = document.createElement('div');
+            line.className = 'ghost-line';
+            line.style.left = '2px';
+            line.style.top = (r * cellSize + 2) + 'px';
+            line.style.width = (cellSize * GRID - 4) + 'px';
+            line.style.height = (cellSize - 4) + 'px';
+            frag.appendChild(line);
+          });
+          preview.cols.forEach(c => {
+            const line = document.createElement('div');
+            line.className = 'ghost-line';
+            line.style.left = (c * cellSize + 2) + 'px';
+            line.style.top = '2px';
+            line.style.width = (cellSize - 4) + 'px';
+            line.style.height = (cellSize * GRID - 4) + 'px';
+            frag.appendChild(line);
+          });
+          for (let r = 0; r < piece.matrix.length; r++) {
+            for (let c = 0; c < piece.matrix[0].length; c++) {
+              if (piece.matrix[r][c]) {
+                const rr = row + r;
+                const cc = col + c;
+                if (rr >= 0 && rr < GRID && cc >= 0 && cc < GRID) {
+                  const el = document.createElement('div');
+                  el.className = 'ghost-cell target-ok';
+                  el.style.left = (cc * cellSize + 2) + 'px';
+                  el.style.top = (rr * cellSize + 2) + 'px';
+                  el.style.width = (cellSize - 4) + 'px';
+                  el.style.height = (cellSize - 4) + 'px';
+                  frag.appendChild(el);
+                }
+              }
+            }
+          }
+        } else {
+          for (let r = 0; r < piece.matrix.length; r++) {
+            for (let c = 0; c < piece.matrix[0].length; c++) {
+              if (piece.matrix[r][c]) {
+                const rr = rawRow + r;
+                const cc = rawCol + c;
+                if (rr >= 0 && rr < GRID && cc >= 0 && cc < GRID) {
+                  const el = document.createElement('div');
+                  el.className = 'ghost-cell target-bad';
+                  el.style.left = (cc * cellSize + 2) + 'px';
+                  el.style.top = (rr * cellSize + 2) + 'px';
+                  el.style.width = (cellSize - 4) + 'px';
+                  el.style.height = (cellSize - 4) + 'px';
+                  frag.appendChild(el);
+                }
+              }
+            }
+          }
+        }
+        ghostGrid.appendChild(frag);
+      }
       const slotEls = Array.from(document.querySelectorAll('.slot'));
       const slotCanvases = slotEls.map(el => el.querySelector('canvas'));
 
@@ -917,7 +1015,11 @@
         const temp = board.map(r => r.slice());
         for (let r = 0; r < matrix.length; r++) {
           for (let c = 0; c < matrix[0].length; c++) {
-            if (matrix[r][c]) temp[row + r][col + c] = 1;
+            const rr = row + r;
+            const cc = col + c;
+            if (matrix[r][c] && rr >= 0 && rr < GRID && cc >= 0 && cc < GRID) {
+              temp[rr][cc] = 1;
+            }
           }
         }
         const rows = [];
@@ -1067,8 +1169,9 @@
         }
         dock[slotIndex] = null;
         drag = null;
+        clearGhostGrid();
         dragCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-        resizeCanvases(true);
+        renderDock(false);
         sound.place();
 
         const fullRows = [];
@@ -1128,8 +1231,9 @@
         statusHint.textContent = combo > 1 ? `Серия комбо: x${combo}` : 'Перетащите фигуру на поле 8×8';
 
         refillDockIfEmpty();
-        renderDock(false);
+        renderDock(true);
         updateSlotStates();
+        requestAnimationFrame(() => renderDock(true));
 
         if (!canAnyPieceFit()) {
           isGameOver = true;
@@ -1164,17 +1268,42 @@
         const pieceH = m.length * cell;
         const topLeftX = clientX - pieceW / 2;
         const topLeftY = clientY - liftY - pieceH / 2;
-        const col = Math.round((topLeftX - rect.left) / cell);
-        const row = Math.round((topLeftY - rect.top) / cell);
+        const rawCol = (topLeftX - rect.left) / cell;
+        const rawRow = (topLeftY - rect.top) / cell;
+        const col = Math.round(rawCol);
+        const row = Math.round(rawRow);
         if (canPlace(m, row, col)) return { row, col, cell, rect };
+        const candidates = [
+          [row, col - 1], [row, col + 1], [row - 1, col], [row + 1, col]
+        ];
+        for (const [r, c] of candidates) {
+          if (Math.abs(r - rawRow) <= 0.85 && Math.abs(c - rawCol) <= 0.85 && canPlace(m, r, c)) {
+            return { row: r, col: c, cell, rect };
+          }
+        }
         return null;
+      }
+
+      function finishDrag(clientX, clientY, pointerId) {
+        if (!drag) return;
+        if (pointerId !== undefined && drag.pointerId !== pointerId) return;
+        const slotIdx = drag.slot;
+        const piece = dock[slotIdx];
+        const target = piece ? getTargetCell(piece, clientX, clientY) : null;
+        drag = null;
+        clearGhostGrid();
+        dragCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        if (target) {
+          commitMove(slotIdx, target.row, target.col);
+        } else if (!isGameOver) {
+          statusHint.textContent = combo > 1 ? `Серия комбо: x${combo}` : 'Перетащите фигуру на поле 8×8';
+        }
       }
 
       slotCanvases.forEach((canvas, idx) => {
         canvas.addEventListener('pointerdown', (e) => {
           if (isGameOver || !dock[idx]) return;
           e.preventDefault();
-          canvas.setPointerCapture(e.pointerId);
           sound.pickup();
           drag = {
             slot: idx,
@@ -1184,35 +1313,24 @@
             target: getTargetCell(dock[idx], e.clientX, e.clientY)
           };
         });
-        canvas.addEventListener('pointermove', (e) => {
-          if (!drag || drag.pointerId !== e.pointerId) return;
-          drag.x = e.clientX;
-          drag.y = e.clientY;
-          drag.target = getTargetCell(dock[drag.slot], e.clientX, e.clientY);
-        });
-        const releaseCap = (id) => {
-          try {
-            if (typeof canvas.releasePointerCapture === 'function' && canvas.hasPointerCapture(id)) {
-              canvas.releasePointerCapture(id);
-            }
-          } catch (_) {}
-        };
-        const endDrag = (e) => {
-          if (!drag || drag.pointerId !== e.pointerId) return;
-          const slotIdx = drag.slot;
-          const piece = dock[slotIdx];
-          const target = piece ? getTargetCell(piece, e.clientX, e.clientY) : null;
-          releaseCap(e.pointerId);
-          drag = null;
-          dragCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-          if (target) commitMove(slotIdx, target.row, target.col);
-        };
-        canvas.addEventListener('pointerup', endDrag);
-        canvas.addEventListener('pointercancel', (e) => {
-          releaseCap(e.pointerId);
-          drag = null;
-          dragCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-        });
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!drag || drag.pointerId !== e.pointerId) return;
+        if (e.cancelable) e.preventDefault();
+        drag.x = e.clientX;
+        drag.y = e.clientY;
+        drag.target = dock[drag.slot] ? getTargetCell(dock[drag.slot], e.clientX, e.clientY) : null;
+      }, { passive: false });
+
+      window.addEventListener('pointerup', (e) => {
+        finishDrag(e.clientX, e.clientY, e.pointerId);
+      });
+
+      window.addEventListener('pointercancel', (e) => {
+        if (!drag || drag.pointerId !== e.pointerId) return;
+        drag = null;
+        dragCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       });
 
       function render() {
@@ -1228,10 +1346,17 @@
           requestAnimationFrame(render);
           return;
         }
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const expectedW = Math.round(w * dpr);
+        const expectedH = Math.round(h * dpr);
+        if (boardCanvas.width !== expectedW || boardCanvas.height !== expectedH || boardCanvas.width === 0) {
+          resizeCanvases(true);
+        }
         const cell = w / GRID;
 
+        boardCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         boardCtx.save();
-        boardCtx.clearRect(0, 0, w, w);
+        boardCtx.clearRect(0, 0, w, h);
         if (shakeTime > 0) {
           shakeTime--;
           const mag = shakeMag * (shakeTime / 14);
@@ -1244,26 +1369,73 @@
             boardCtx.fillStyle = 'rgba(255,255,255,0.04)';
             boardCtx.fill();
             if (board[r][c] !== 0) {
+              boardCtx.globalAlpha = 1;
               drawBlock(boardCtx, c * cell, r * cell, cell, board[r][c], 1);
             }
           }
         }
 
-        if (drag && dock[drag.slot] && drag.target) {
+        if (drag && dock[drag.slot]) {
           const piece = dock[drag.slot];
-          const { row, col } = drag.target;
-          const preview = computePreviewLines(piece.matrix, row, col);
+          const activeDragTarget = getTargetCell(piece, drag.x, drag.y);
+          drag.target = activeDragTarget;
+          const liftY = 58;
+          const rawCol = Math.round((drag.x - (piece.matrix[0].length * cell) / 2 - rect.left) / cell);
+          const rawRow = Math.round((drag.y - liftY - (piece.matrix.length * cell) / 2 - rect.top) / cell);
+          syncGhostGrid(piece, activeDragTarget, rawRow, rawCol, cell);
+          if (activeDragTarget) {
+            statusHint.textContent = `Позиция: ряд ${activeDragTarget.row + 1}, столбец ${activeDragTarget.col + 1}`;
+          }
 
-          boardCtx.save();
-          boardCtx.fillStyle = 'rgba(255, 209, 92, 0.16)';
-          preview.rows.forEach(r => boardCtx.fillRect(0, r * cell, w, cell));
-          preview.cols.forEach(c => boardCtx.fillRect(c * cell, 0, cell, w));
-          boardCtx.restore();
+          if (activeDragTarget) {
+            const { row, col } = activeDragTarget;
+            const preview = computePreviewLines(piece.matrix, row, col);
 
-          for (let r = 0; r < piece.matrix.length; r++) {
-            for (let c = 0; c < piece.matrix[0].length; c++) {
-              if (piece.matrix[r][c]) {
-                drawBlock(boardCtx, (col + c) * cell, (row + r) * cell, cell, piece.color, 0.36);
+            boardCtx.save();
+            boardCtx.fillStyle = 'rgba(255, 209, 92, 0.22)';
+            preview.rows.forEach(r => boardCtx.fillRect(0, r * cell, w, cell));
+            preview.cols.forEach(c => boardCtx.fillRect(c * cell, 0, cell, w));
+            boardCtx.restore();
+
+            for (let r = 0; r < piece.matrix.length; r++) {
+              for (let c = 0; c < piece.matrix[0].length; c++) {
+                if (piece.matrix[r][c]) {
+                  const gx = (col + c) * cell;
+                  const gy = (row + r) * cell;
+                  drawBlock(boardCtx, gx, gy, cell, piece.color, 0.62);
+                  boardCtx.save();
+                  boardCtx.strokeStyle = '#ffffff';
+                  boardCtx.lineWidth = 2.2;
+                  drawRoundedRect(boardCtx, gx + 2, gy + 2, cell - 4, cell - 4, Math.max(4, cell * 0.16));
+                  boardCtx.stroke();
+                  boardCtx.restore();
+                }
+              }
+            }
+          } else {
+            const liftY = 58;
+            const m = piece.matrix;
+            const topLeftX = drag.x - (m[0].length * cell) / 2;
+            const topLeftY = drag.y - liftY - (m.length * cell) / 2;
+            const col = Math.round((topLeftX - rect.left) / cell);
+            const row = Math.round((topLeftY - rect.top) / cell);
+            for (let r = 0; r < m.length; r++) {
+              for (let c = 0; c < m[0].length; c++) {
+                if (m[r][c]) {
+                  const rr = row + r;
+                  const cc = col + c;
+                  if (rr >= 0 && rr < GRID && cc >= 0 && cc < GRID) {
+                    const gx = cc * cell;
+                    const gy = rr * cell;
+                    boardCtx.save();
+                    boardCtx.strokeStyle = 'rgba(255, 93, 122, 0.55)';
+                    boardCtx.setLineDash([4, 3]);
+                    boardCtx.lineWidth = 1.6;
+                    drawRoundedRect(boardCtx, gx + 3, gy + 3, cell - 6, cell - 6, 6);
+                    boardCtx.stroke();
+                    boardCtx.restore();
+                  }
+                }
               }
             }
           }
@@ -1312,6 +1484,14 @@
         }
         boardCtx.restore();
 
+        const expDW = Math.max(1, Math.round(window.innerWidth * dpr));
+        const expDH = Math.max(1, Math.round(window.innerHeight * dpr));
+        if (dragCanvas.width !== expDW || dragCanvas.height !== expDH) {
+          dragCanvas.width = expDW;
+          dragCanvas.height = expDH;
+        }
+        dragCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (!drag || !dock[drag.slot]) clearGhostGrid();
         dragCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
         if (drag && dock[drag.slot]) {
           const piece = dock[drag.slot];
@@ -1629,7 +1809,12 @@
       };
 
       applyThemeAndPrefs();
-      window.addEventListener('resize', resizeCanvases);
+      window.addEventListener('resize', () => resizeCanvases(true));
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+          requestAnimationFrame(() => resizeCanvases(true));
+        }
+      });
       syncSoundBtn();
       if (!loadRun()) { resetGame(); } else { comboBadge.classList.toggle('active', combo > 1); comboNum.textContent = String(combo); updateSlotStates(); if (isGameOver) { showGameoverBtn.classList.add('show'); document.getElementById('final-score').textContent = String(score); document.getElementById('final-best').textContent = String(bestScore); gameoverOverlay.classList.add('show'); } }
       resizeCanvases();
