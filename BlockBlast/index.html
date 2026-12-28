@@ -183,9 +183,21 @@
     }
 
     body[data-theme="minimal"] {
+      --bg-0: #0e1017;
+      --bg-1: #161922;
+      --panel: rgba(255, 255, 255, 0.05);
+      --panel-border: rgba(255, 255, 255, 0.14);
+      --accent: #7aa2f7;
+      --gold: #e0af68;
       background: radial-gradient(circle at 50% 0%, #242936 0%, #161922 55%, #0e1017 100%);
     }
     body[data-theme="retro"] {
+      --bg-0: #0d071a;
+      --bg-1: #1c1033;
+      --panel: rgba(255, 110, 199, 0.08);
+      --panel-border: rgba(255, 110, 199, 0.28);
+      --accent: #ff6ec7;
+      --gold: #ffe66d;
       background: radial-gradient(circle at 50% 0%, #3b1d5e 0%, #1c1033 55%, #0d071a 100%);
     }
     .mini-row {
@@ -422,7 +434,8 @@
       <div class="mini-actions">
         <button class="chip-btn" id="theme-btn" title="Тема">🎨 Неон</button>
         <button class="chip-btn" id="vibro-btn" title="Вибрация">📳 Вкл</button>
-        <button class="chip-btn" id="export-btn" title="Экспорт рекорда">📤</button>
+        <button class="chip-btn" id="export-btn" title="Экспорт JSON">📤</button>
+        <button class="chip-btn" id="import-btn" title="Импорт JSON">📥</button>
       </div>
     </div>
 
@@ -470,6 +483,22 @@
       <div class="quiz-question" id="quiz-question">Вопрос загружается...</div>
       <div class="quiz-options" id="quiz-options"></div>
       <div class="quiz-feedback" id="quiz-feedback">Выберите один вариант ответа.</div>
+      <div class="btn-row" style="margin-bottom:8px;">
+        <select class="chip-btn" id="quiz-topic-filter" style="padding:8px 10px;border-radius:12px;width:100%;font-size:12px;background:rgba(255,255,255,0.08);">
+          <option value="ALL">Все темы</option>
+          <option value="IT">IT</option>
+          <option value="Наука">Наука</option>
+          <option value="Логика">Логика</option>
+          <option value="Финансы">Финансы</option>
+          <option value="Культура">Культура</option>
+          <option value="Игры">Игры</option>
+          <option value="География">География</option>
+          <option value="Медиа">Медиа</option>
+          <option value="Язык">Язык</option>
+          <option value="Космос">Космос</option>
+        </select>
+        <button class="btn-secondary" id="quiz-reset-history-btn" style="padding:8px 10px;font-size:12px;">Сбросить круг</button>
+      </div>
       <button class="btn-secondary" style="width:100%" id="quiz-cancel-btn">Назад к итогу</button>
     </div>
   </div>
@@ -503,20 +532,48 @@
           const res = await fetch('./questions.json', { cache: 'no-cache' });
           if (res.ok) {
             const data = await res.json();
-            if (Array.isArray(data) && data.length > 0) QUESTIONS = data;
+            if (Array.isArray(data)) {
+              const valid = data.filter(x =>
+                x && typeof x.topic === 'string' && typeof x.q === 'string' &&
+                Array.isArray(x.opts) && x.opts.length >= 2 &&
+                Number.isInteger(x.ans) && x.ans >= 0 && x.ans < x.opts.length
+              );
+              if (valid.length > 0) QUESTIONS = valid;
+            }
           }
         } catch (_) {}
       })();
 
-      const PALETTE = [
-        null,
-        { main: '#ff5d7a', light: '#ff99ac', dark: '#b52645' },
-        { main: '#38e2a8', light: '#8ef5d2', dark: '#13966b' },
-        { main: '#ffd15c', light: '#ffea9f', dark: '#b88214' },
-        { main: '#6c8cff', light: '#a9beff', dark: '#3652b8' },
-        { main: '#c77dff', light: '#e5bcff', dark: '#7c34bd' },
-        { main: '#ff9f43', light: '#ffc88f', dark: '#b85d12' }
-      ];
+      const PALETTES = {
+        neon: [
+          null,
+          { main: '#ff5d7a', light: '#ff99ac', dark: '#b52645' },
+          { main: '#38e2a8', light: '#8ef5d2', dark: '#13966b' },
+          { main: '#ffd15c', light: '#ffea9f', dark: '#b88214' },
+          { main: '#6c8cff', light: '#a9beff', dark: '#3652b8' },
+          { main: '#c77dff', light: '#e5bcff', dark: '#7c34bd' },
+          { main: '#ff9f43', light: '#ffc88f', dark: '#b85d12' }
+        ],
+        minimal: [
+          null,
+          { main: '#f7768e', light: '#ffa8b8', dark: '#a33c52' },
+          { main: '#73daca', light: '#b4f2e8', dark: '#387d73' },
+          { main: '#e0af68', light: '#f2d3a2', dark: '#8f692e' },
+          { main: '#7aa2f7', light: '#b4c9ff', dark: '#3e5ca3' },
+          { main: '#bb9af7', light: '#decaff', dark: '#6d4ea8' },
+          { main: '#ff9e64', light: '#ffc6a3', dark: '#9e5326' }
+        ],
+        retro: [
+          null,
+          { main: '#ff4ecd', light: '#ffa3e6', dark: '#991274' },
+          { main: '#00f5d4', light: '#8effef', dark: '#008c7a' },
+          { main: '#ffe66d', light: '#fff4b3', dark: '#a89218' },
+          { main: '#00bbf9', light: '#80e2ff', dark: '#00688c' },
+          { main: '#9b5de5', light: '#cda8f7', dark: '#542094' },
+          { main: '#ff8552', light: '#ffc2a8', dark: '#a63e14' }
+        ]
+      };
+      let PALETTE = PALETTES.neon;
 
       const SHAPES = [
         [[1]],
@@ -902,6 +959,11 @@
               btn.classList.add('wrong');
               allBtns[item.ans].classList.add('correct');
               document.getElementById('quiz-feedback').textContent = 'Неверно. В этом раунде спасение исчерпано.';
+              if (typeof stats !== 'undefined') {
+                stats.quizStreak = 0;
+                localStorage.setItem(STORAGE_STATS, JSON.stringify(stats));
+                if (typeof applyThemeAndPrefs === 'function') applyThemeAndPrefs();
+              }
               rescueUsedThisRun = true;
               openQuizBtn.disabled = true;
               openQuizBtn.textContent = 'Спасение использовано';
@@ -967,6 +1029,7 @@
           shakeTime = 14;
           shakeMag = Math.min(9, 3 + linesCleared * 2);
           sound.clear(combo);
+          if (typeof vibroOn !== 'undefined' && vibroOn && navigator.vibrate) navigator.vibrate(25);
 
           const rect = boardWrap.getBoundingClientRect();
           const cell = rect.width / GRID;
@@ -992,10 +1055,12 @@
 
         refillDockIfEmpty();
         updateSlotStates();
+        if (typeof saveRun === 'function') saveRun();
 
         if (!canAnyPieceFit()) {
           isGameOver = true;
           sound.gameOver();
+          if (typeof vibroOn !== 'undefined' && vibroOn && navigator.vibrate) navigator.vibrate([60, 40, 80]);
           document.getElementById('final-score').textContent = String(score);
           document.getElementById('final-best').textContent = String(bestScore);
           document.getElementById('new-best-note').textContent =
@@ -1291,10 +1356,13 @@
       const exportBtn = document.getElementById('export-btn');
 
       function applyThemeAndPrefs() {
-        document.body.dataset.theme = THEMES[themeIdx].id;
+        const tid = THEMES[themeIdx].id;
+        document.body.dataset.theme = tid;
+        PALETTE = PALETTES[tid] || PALETTES.neon;
         themeBtn.textContent = THEMES[themeIdx].label;
         vibroBtn.textContent = vibroOn ? '📳 Вкл' : '📴 Выкл';
         statsLine.textContent = `Спасений: ${stats.rescues} • Серия ответов: ${stats.quizStreak}`;
+        resizeCanvases();
       }
 
       themeBtn.addEventListener('click', () => {
@@ -1307,15 +1375,93 @@
         localStorage.setItem(STORAGE_VIBRO, vibroOn ? '1' : '0');
         applyThemeAndPrefs();
       });
+      const STORAGE_RUN = 'block_blast_run_v1';
+      function saveRun() {
+        try {
+          localStorage.setItem(STORAGE_RUN, JSON.stringify({
+            board, dock, score, combo, streakWithoutClear, rescueUsedThisRun, isGameOver
+          }));
+        } catch (_) {}
+      }
+      function loadRun() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(STORAGE_RUN) || 'null');
+          if (!raw || !Array.isArray(raw.board) || raw.board.length !== GRID || !Array.isArray(raw.dock) || raw.dock.length !== 3) return false;
+          board = raw.board;
+          dock = raw.dock;
+          score = Number(raw.score || 0);
+          displayScore = score;
+          combo = Number(raw.combo || 0);
+          streakWithoutClear = Number(raw.streakWithoutClear || 0);
+          rescueUsedThisRun = Boolean(raw.rescueUsedThisRun);
+          isGameOver = Boolean(raw.isGameOver);
+          return true;
+        } catch { return false; }
+      }
+
       exportBtn.addEventListener('click', async () => {
-        const payload = JSON.stringify({ bestScore, stats, exportedAt: new Date().toISOString() });
+        const payload = JSON.stringify({
+          bestScore,
+          stats,
+          theme: THEMES[themeIdx].id,
+          vibroOn,
+          muted: sound.isMuted(),
+          exportedAt: new Date().toISOString()
+        });
         try {
           if (navigator.clipboard) await navigator.clipboard.writeText(payload);
-          statusHint.textContent = '📋 Рекорд и статистика скопированы';
+          statusHint.textContent = '📋 Рекорд и настройки скопированы';
         } catch {
-          statusHint.textContent = `Рекорд: ${bestScore}`;
+          window.prompt('Скопируйте JSON бэкапа:', payload);
         }
       });
+
+      document.getElementById('import-btn').addEventListener('click', () => {
+        const raw = window.prompt('Вставьте JSON бэкапа для импорта:');
+        if (!raw) return;
+        try {
+          const parsed = JSON.parse(raw);
+          if (typeof parsed.bestScore === 'number' && parsed.bestScore >= 0) {
+            bestScore = Math.max(bestScore, Math.floor(parsed.bestScore));
+            localStorage.setItem(STORAGE_BEST, String(bestScore));
+          }
+          if (parsed.stats && typeof parsed.stats === 'object') {
+            stats.rescues = Math.max(0, Number(parsed.stats.rescues || 0));
+            stats.quizStreak = Math.max(0, Number(parsed.stats.quizStreak || 0));
+            localStorage.setItem(STORAGE_STATS, JSON.stringify(stats));
+          }
+          if (typeof parsed.theme === 'string') {
+            const idx = THEMES.findIndex(t => t.id === parsed.theme);
+            if (idx >= 0) {
+              themeIdx = idx;
+              localStorage.setItem(STORAGE_THEME, parsed.theme);
+            }
+          }
+          if (typeof parsed.vibroOn === 'boolean') {
+            vibroOn = parsed.vibroOn;
+            localStorage.setItem(STORAGE_VIBRO, vibroOn ? '1' : '0');
+          }
+          applyThemeAndPrefs();
+          statusHint.textContent = '✅ Бэкап успешно импортирован';
+        } catch {
+          statusHint.textContent = '⚠️ Некорректный JSON бэкапа';
+        }
+      });
+
+      const resetHistoryBtn = document.getElementById('quiz-reset-history-btn');
+      if (resetHistoryBtn) {
+        resetHistoryBtn.addEventListener('click', () => {
+          localStorage.removeItem(STORAGE_USED_Q);
+          document.getElementById('quiz-feedback').textContent = 'История вопросов сброшена. Новый круг!';
+        });
+      }
+
+      if (window.ResizeObserver) {
+        const ro = new ResizeObserver(() => resizeCanvases());
+        ro.observe(boardWrap);
+        const dockEl = document.querySelector('.dock');
+        if (dockEl) ro.observe(dockEl);
+      }
 
       const origRescue = rescueBoardWithQuiz;
       rescueBoardWithQuiz = function() {
@@ -1330,7 +1476,7 @@
       applyThemeAndPrefs();
       window.addEventListener('resize', resizeCanvases);
       syncSoundBtn();
-      resetGame();
+      if (!loadRun()) { resetGame(); } else { comboBadge.classList.toggle('active', combo > 1); comboNum.textContent = String(combo); updateSlotStates(); if (isGameOver) { showGameoverBtn.classList.add('show'); document.getElementById('final-score').textContent = String(score); document.getElementById('final-best').textContent = String(bestScore); gameoverOverlay.classList.add('show'); } }
       resizeCanvases();
       requestAnimationFrame(render);
     })();
