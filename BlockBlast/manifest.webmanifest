@@ -1,0 +1,20 @@
+{
+  "name": "Block Blast PWA",
+  "short_name": "Block Blast",
+  "description": "Казуальная головоломка Block Blast (8x8) с drag-and-drop, комбо, частицами и офлайн-режимом.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#141836",
+  "theme_color": "#141836",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
