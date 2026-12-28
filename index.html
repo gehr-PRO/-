@@ -1,1509 +1,251 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Личный календарь</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Menyoo</title>
   <style>
     :root {
-      --bg: #0f1115;
-      --card: #181b21;
-      --card-hover: #22262f;
-      --text: #f0f2f5;
-      --muted: #8b949e;
-      --accent: #e11d48;
-      --accent-soft: rgba(225, 29, 72, 0.16);
-      --period: #a855f7;
-      --period-soft: rgba(168, 85, 247, 0.18);
-      --period-text: #d8b4fe;
-      --predicted: rgba(168, 85, 247, 0.08);
-      --fertile: #10b981;
-      --fertile-soft: rgba(16, 185, 129, 0.14);
-      --ovulation: #f59e0b;
-      --ovulation-soft: rgba(245, 158, 11, 0.2);
-      --border: #2a2f3a;
-      --today: #3b82f6;
-      --sym-dot: #38bdf8;
-      --chip-active-text: #e9d5ff;
-      --day-bg: rgba(255, 255, 255, 0.02);
-      --modal-backdrop: rgba(0, 0, 0, 0.65);
-      --shadow: none;
-      --radius: 14px;
+      --bg: #0b0d10;
+      --surface: #111419;
+      --surface-hover: #161a21;
+      --border: #232832;
+      --border-strong: #363e4d;
+      --text: #e6eaf0;
+      --muted: #8b95a5;
+      --accent: #f3f5f8;
+      --focus: #7c93b5;
     }
 
-    /* Нежная светлая розово-белая тема для женского режима */
-    body.theme-female {
-      --bg: #fff5f8;
-      --card: #ffffff;
-      --card-hover: #ffeef4;
-      --text: #4a2536;
-      --muted: #9e6b82;
-      --accent: #ec4899;
-      --accent-soft: rgba(236, 72, 153, 0.12);
-      --period: #db2777;
-      --period-soft: rgba(219, 39, 119, 0.12);
-      --period-text: #be185d;
-      --predicted: rgba(244, 114, 182, 0.10);
-      --fertile: #34d399;
-      --fertile-soft: rgba(52, 211, 153, 0.16);
-      --ovulation: #f59e0b;
-      --ovulation-soft: rgba(251, 191, 36, 0.22);
-      --border: #f8d4e3;
-      --today: #f472b6;
-      --sym-dot: #c084fc;
-      --chip-active-text: #9d174d;
-      --day-bg: #fff9fb;
-      --modal-backdrop: rgba(94, 42, 68, 0.35);
-      --shadow: 0 6px 20px rgba(236, 72, 153, 0.08);
+    * {
+      box-sizing: border-box;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
       background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      justify-content: center;
-      padding: 24px 16px;
-      transition: background 0.25s ease, color 0.25s ease;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
 
-    .app {
-      width: 100%;
-      max-width: 760px;
+    .wrap {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 64px 24px 48px;
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      justify-content: space-between;
     }
 
     header {
       display: flex;
+      align-items: baseline;
       justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
     }
 
-    .title {
-      font-size: 1.4rem;
-      font-weight: 700;
-    }
-
-    .subtitle {
-      font-size: 0.85rem;
-      color: var(--muted);
-    }
-
-    .actions {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    .mode-switcher {
-      display: inline-flex;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 3px;
-      gap: 3px;
-      box-shadow: var(--shadow);
-    }
-
-    .mode-btn {
-      background: transparent;
-      border: none;
-      color: var(--muted);
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 0.82rem;
+    .brand {
+      font-size: 20px;
       font-weight: 600;
-      cursor: pointer;
-      transition: 0.15s ease;
-      box-shadow: none;
-    }
-
-    .mode-btn.active {
-      background: var(--accent);
-      color: #fff;
-    }
-
-    button {
-      background: var(--card);
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 8px 14px;
-      border-radius: 10px;
-      cursor: pointer;
-      font-size: 0.88rem;
-      font-weight: 500;
-      transition: 0.15s ease;
-    }
-
-    button:hover { background: var(--card-hover); }
-
-    button.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-
-    button.primary:hover { filter: brightness(1.06); }
-
-    button.period-btn {
-      background: var(--period-soft);
-      border-color: rgba(168, 85, 247, 0.4);
-      color: var(--period-text);
-    }
-
-    body.theme-female button.period-btn {
-      border-color: rgba(219, 39, 119, 0.35);
-    }
-
-    button.period-btn.active {
-      background: var(--period);
-      border-color: var(--period);
-      color: #fff;
-    }
-
-    button.toggle-cycle-btn {
-      padding: 5px 10px;
-      font-size: 0.8rem;
-      border-radius: 8px;
-      color: var(--muted);
-    }
-
-    .calendar-card, .cycle-panel {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px;
-      box-shadow: var(--shadow);
-      transition: background 0.25s ease, border-color 0.25s ease;
-    }
-
-    .cycle-panel {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .cycle-panel.collapsed {
-      gap: 0;
-    }
-
-    .cycle-body {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .cycle-panel.collapsed .cycle-body {
-      display: none;
-    }
-
-    .cycle-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .cycle-header-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .cycle-title {
-      font-size: 1rem;
-      font-weight: 600;
-    }
-
-    .cycle-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-    }
-
-    .cycle-info-item {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-    }
-
-    .cycle-info-label {
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-
-    .cycle-info-value {
-      font-size: 0.95rem;
-      font-weight: 600;
-    }
-
-    .cycle-settings {
-      display: flex;
-      gap: 14px;
-      flex-wrap: wrap;
-      align-items: center;
-      font-size: 0.82rem;
-      color: var(--muted);
-      border-top: 1px solid var(--border);
-      padding-top: 12px;
-    }
-
-    .cycle-settings label {
-      flex-direction: row;
-      align-items: center;
-      gap: 6px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
       margin: 0;
     }
 
-    .cycle-settings input[type="number"] {
-      width: 60px;
-      padding: 4px 8px;
-      text-align: center;
-    }
-
-    .cal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-    }
-
-    .month-label {
-      font-size: 1.15rem;
-      font-weight: 600;
-      text-transform: capitalize;
-    }
-
-    .legend {
-      display: flex;
-      gap: 14px;
-      margin-bottom: 14px;
-      font-size: 0.78rem;
+    .host {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
       color: var(--muted);
-      flex-wrap: wrap;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .legend-item {
-      display: flex;
-      align-items: center;
-      gap: 6px;
+    main {
+      padding: 44px 0;
     }
 
-    .legend-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-    }
-
-    .legend-dot.dashed {
-      border: 1.5px dashed var(--period);
-      background: transparent;
-    }
-
-    .weekdays, .days {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 6px;
-    }
-
-    .weekdays div {
-      text-align: center;
-      font-size: 0.78rem;
-      color: var(--muted);
-      padding-bottom: 8px;
-      font-weight: 600;
-    }
-
-    .day {
-      aspect-ratio: 1;
-      border-radius: 10px;
-      border: 1px solid transparent;
-      background: var(--day-bg);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      position: relative;
-      transition: 0.15s ease;
-      gap: 3px;
-    }
-
-    body.theme-female .day {
-      border-radius: 12px;
-      border-color: rgba(248, 212, 227, 0.55);
-    }
-
-    .day:hover {
-      background: var(--card-hover);
-      border-color: var(--border);
-    }
-
-    .day.empty {
-      background: transparent;
-      border-color: transparent;
-      cursor: default;
-      pointer-events: none;
-    }
-
-    .day.today {
-      border-color: var(--today);
-      box-shadow: inset 0 0 0 1px var(--today);
-    }
-
-    .day.is-fertile {
-      background: var(--fertile-soft);
-      border-color: rgba(16, 185, 129, 0.35);
-    }
-
-    .day.is-ovulation {
-      background: var(--ovulation-soft);
-      border-color: rgba(245, 158, 11, 0.55);
-    }
-
-    .day.is-predicted-period {
-      background: var(--predicted);
-      border: 1px dashed rgba(168, 85, 247, 0.55);
-    }
-
-    body.theme-female .day.is-predicted-period {
-      border-color: rgba(219, 39, 119, 0.45);
-    }
-
-    .day.has-entry {
-      background: var(--accent-soft);
-      border-color: rgba(225, 29, 72, 0.35);
-    }
-
-    body.theme-female .day.has-entry {
-      border-color: rgba(236, 72, 153, 0.35);
-    }
-
-    .day.is-period {
-      background: var(--period-soft);
-      border-color: rgba(168, 85, 247, 0.55);
-      border-style: solid;
-    }
-
-    body.theme-female .day.is-period {
-      border-color: rgba(219, 39, 119, 0.45);
-    }
-
-    .day.has-entry.is-period {
-      background: linear-gradient(135deg, var(--accent-soft) 50%, var(--period-soft) 50%);
-      border-color: rgba(168, 85, 247, 0.65);
-    }
-
-    body.theme-female .day.has-entry.is-period {
-      border-color: rgba(219, 39, 119, 0.55);
-    }
-
-    .day-num {
-      font-size: 0.95rem;
+    .section-label {
+      font-size: 11px;
       font-weight: 500;
-    }
-
-    .day-tag {
-      font-size: 0.62rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
       color: var(--muted);
-      line-height: 1;
+      margin: 0 0 18px;
     }
 
-    .dots {
-      display: flex;
-      gap: 3px;
-      flex-wrap: wrap;
-      justify-content: center;
-      max-width: 85%;
-    }
-
-    .dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--accent);
-    }
-
-    .dot.period-dot { background: var(--period); }
-    .dot.ov-dot { background: var(--ovulation); }
-    .dot.fert-dot { background: var(--fertile); }
-    .dot.sym-dot { background: var(--sym-dot); }
-
-    .stats {
+    .grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-    }
-
-    .stat-box {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px;
-      text-align: center;
-      box-shadow: var(--shadow);
-      transition: background 0.25s ease, border-color 0.25s ease;
-    }
-
-    .stat-val {
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--accent);
-    }
-
-    .stat-val.period-val { color: var(--period); }
-
-    .stat-label {
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin-top: 4px;
-    }
-
-    /* Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: var(--modal-backdrop);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 100;
-      backdrop-filter: blur(2px);
-    }
-
-    .modal-backdrop.open { display: flex; }
-
-    .modal {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      width: 100%;
-      max-width: 490px;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 14px;
-      max-height: 92vh;
-      overflow-y: auto;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
     }
 
-    .modal-header {
+    @media (max-width: 620px) {
+      .wrap {
+        padding: 36px 18px 32px;
+      }
+      header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+      }
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .modal-title { font-size: 1.1rem; font-weight: 600; }
-
-    .modal-status {
-      font-size: 0.82rem;
-      padding: 8px 10px;
-      border-radius: 8px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      display: none;
-    }
-
-    .period-toggle-box {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      gap: 10px;
-    }
-
-    .female-details-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      display: none;
       flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 22px 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      text-decoration: none;
+      color: inherit;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .card:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .card:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 12px;
     }
 
-    .female-details-box.visible {
-      display: flex;
+    .card-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      margin: 0;
     }
 
-    .sub-section-title {
-      font-size: 0.8rem;
+    .card-key {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
       color: var(--muted);
-      font-weight: 600;
-      margin-bottom: 6px;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 2px 6px;
     }
 
-    .chips {
+    .card-bottom {
       display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .chip {
-      display: inline-flex;
       align-items: center;
-      gap: 5px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 6px 10px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      cursor: pointer;
-      transition: 0.15s ease;
-    }
-
-    .chip:hover {
-      background: var(--card-hover);
-    }
-
-    .chip.active {
-      background: var(--period-soft);
-      border-color: var(--period);
-      color: var(--chip-active-text);
-      font-weight: 600;
-    }
-
-    .chip-icon {
-      font-size: 0.9rem;
-      line-height: 1;
-    }
-
-    .entry-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .entry-item {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      display: flex;
       justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-    }
-
-    .entry-meta { font-size: 0.85rem; line-height: 1.4; }
-    .entry-meta strong { color: var(--accent); }
-    .entry-note { color: var(--muted); font-size: 0.82rem; margin-top: 2px; }
-
-    form {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+      gap: 12px;
+      padding-top: 14px;
       border-top: 1px solid var(--border);
-      padding-top: 12px;
-    }
-
-    label {
-      font-size: 0.82rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
       color: var(--muted);
+    }
+
+    .card-url {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .card-cta {
+      color: var(--accent);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    footer {
       display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    input, select, textarea {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 8px 10px;
-      border-radius: 8px;
-      font-size: 0.9rem;
-      font-family: inherit;
-    }
-
-    .checkbox-row {
-      flex-direction: row;
       align-items: center;
-      gap: 8px;
-      color: var(--text);
-      cursor: pointer;
+      justify-content: space-between;
+      gap: 16px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
     }
 
-    input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); }
+    .hint {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+    }
 
-    @media (max-width: 580px) {
-      .stats { grid-template-columns: repeat(2, 1fr); }
-      .cycle-grid { grid-template-columns: 1fr; }
-      .calendar-card, .cycle-panel { padding: 14px; }
+    @media (max-width: 620px) {
+      footer {
+        flex-direction: column;
+        align-items: flex-start;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="app">
+  <div class="wrap">
     <header>
-      <div>
-        <div class="title" id="appTitle">Личный календарь</div>
-        <div class="subtitle">Данные хранятся только локально в вашем браузере</div>
-      </div>
-      <div class="actions">
-        <div class="mode-switcher" role="group" aria-label="Режим календаря">
-          <button type="button" class="mode-btn" id="modeMaleBtn">Мужской</button>
-          <button type="button" class="mode-btn" id="modeFemaleBtn">Женский</button>
-        </div>
-        <button id="exportBtn">Экспорт JSON</button>
-        <button id="importBtn">Импорт JSON</button>
-        <input type="file" id="importFile" accept=".json" hidden>
-      </div>
+      <h1 class="brand">Menyoo</h1>
+      <span class="host">gehr-pro.github.io/-/</span>
     </header>
 
-    <div class="stats">
-      <div class="stat-box">
-        <div class="stat-val" id="statMonth">0</div>
-        <div class="stat-label">За этот месяц</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-val period-val" id="statPeriodMonth">0</div>
-        <div class="stat-label">Дней цикла (мес.)</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-val" id="statTotal">0</div>
-        <div class="stat-label">Всего записей</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-val" id="statDays">0</div>
-        <div class="stat-label">Уникальных дней</div>
-      </div>
-    </div>
-
-    <div class="cycle-panel collapsed" id="cyclePanel">
-      <div class="cycle-header">
-        <div class="cycle-title">Прогноз цикла и овуляции</div>
-        <div class="cycle-header-right">
-          <div style="font-size: 0.8rem; color: var(--muted);" id="cycleCalcSource">По умолчанию (28 / 5 дн.)</div>
-          <button type="button" id="toggleCycleBtn" class="toggle-cycle-btn" aria-expanded="false">Развернуть ▾</button>
-        </div>
-      </div>
-      <div class="cycle-body" id="cycleBody">
-        <div class="cycle-grid">
-          <div class="cycle-info-item">
-            <div class="cycle-info-label">Следующие месячные</div>
-            <div class="cycle-info-value" id="nextPeriodText" style="color: var(--period);">Нет данных</div>
+    <main>
+      <p class="section-label">Проекты</p>
+      <div class="grid">
+        <a class="card" href="https://gehr-pro.github.io/-/Calendar/" data-shortcut="1">
+          <div class="card-top">
+            <h2 class="card-title">Calendar</h2>
+            <span class="card-key">1</span>
           </div>
-          <div class="cycle-info-item">
-            <div class="cycle-info-label">Овуляция (примерно)</div>
-            <div class="cycle-info-value" id="nextOvulationText" style="color: var(--ovulation);">Нет данных</div>
+          <div class="card-bottom">
+            <span class="card-url">/-/Calendar/</span>
+            <span class="card-cta">Открыть -&gt;</span>
           </div>
-          <div class="cycle-info-item">
-            <div class="cycle-info-label">Фертильное окно</div>
-            <div class="cycle-info-value" id="nextFertileText" style="color: var(--fertile);">Нет данных</div>
+        </a>
+
+        <a class="card" href="https://gehr-pro.github.io/-/service/" data-shortcut="2">
+          <div class="card-top">
+            <h2 class="card-title">Service</h2>
+            <span class="card-key">2</span>
           </div>
-        </div>
-        <div class="cycle-settings">
-          <label>
-            Длина цикла (дн.):
-            <input type="number" id="cycleLenInput" min="18" max="45" value="28">
-          </label>
-          <label>
-            Длительность месячных (дн.):
-            <input type="number" id="periodLenInput" min="2" max="10" value="5">
-          </label>
-          <span style="margin-left: auto; font-size: 0.78rem;" id="cycleAlgoHint">Взвешенный авто-расчёт при ≥2 циклах</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="calendar-card">
-      <div class="cal-header">
-        <button id="prevMonth">←</button>
-        <div class="month-label" id="monthLabel"></div>
-        <button id="nextMonth">→</button>
-      </div>
-      <div class="legend">
-        <div class="legend-item">
-          <span class="legend-dot" style="background: var(--accent);"></span> Запись
-        </div>
-        <div class="legend-item">
-          <span class="legend-dot" style="background: var(--period);"></span> Месячные
-        </div>
-        <div class="legend-item">
-          <span class="legend-dot dashed"></span> Прогноз
-        </div>
-        <div class="legend-item">
-          <span class="legend-dot" style="background: var(--fertile);"></span> Фертильное окно
-        </div>
-        <div class="legend-item">
-          <span class="legend-dot" style="background: var(--ovulation);"></span> Овуляция
-        </div>
-        <div class="legend-item" id="legendSymptoms" style="display: none;">
-          <span class="legend-dot" style="background: var(--sym-dot);"></span> Симптомы
-        </div>
-      </div>
-      <div class="weekdays">
-        <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
-      </div>
-      <div class="days" id="daysGrid"></div>
-    </div>
-  </div>
-
-  <!-- Modal -->
-  <div class="modal-backdrop" id="modalBackdrop">
-    <div class="modal">
-      <div class="modal-header">
-        <div class="modal-title" id="modalDateTitle"></div>
-        <button id="closeModal">✕</button>
-      </div>
-
-      <div class="modal-status" id="modalCycleStatus"></div>
-
-      <div class="period-toggle-box">
-        <span style="font-size: 0.9rem;" id="periodLabelText">🩸 Месячные у партнера</span>
-        <button type="button" id="togglePeriodBtn" class="period-btn">Отметить</button>
-      </div>
-
-      <!-- Расширенный блок для женского режима -->
-      <div class="female-details-box" id="femaleDetailsBox">
-        <div>
-          <div class="sub-section-title">Сила выделений (месячные)</div>
-          <div class="chips" id="flowChips">
-            <button type="button" class="chip" data-flow="spotting"><span class="chip-icon">🩷</span>Мажущие</button>
-            <button type="button" class="chip" data-flow="light"><span class="chip-icon">💧</span>Слабые</button>
-            <button type="button" class="chip" data-flow="medium"><span class="chip-icon">🩸</span>Средние</button>
-            <button type="button" class="chip" data-flow="heavy"><span class="chip-icon">🩸🩸</span>Обильные</button>
+          <div class="card-bottom">
+            <span class="card-url">/-/service/</span>
+            <span class="card-cta">Открыть -&gt;</span>
           </div>
-        </div>
-        <div>
-          <div class="sub-section-title">Симптомы дня</div>
-          <div class="chips" id="symptomChips"></div>
-        </div>
+        </a>
       </div>
+    </main>
 
-      <div class="entry-list" id="entryList"></div>
-
-      <form id="entryForm">
-        <label>
-          Время
-          <input type="time" id="entryTime" required>
-        </label>
-        <label class="checkbox-row">
-          <input type="checkbox" id="entryProtected" checked>
-          С защитой
-        </label>
-        <label>
-          Оценка / настроение
-          <select id="entryRating"></select>
-        </label>
-        <label>
-          Заметка (необязательно)
-          <textarea id="entryNote" rows="2" placeholder="Любые детали..."></textarea>
-        </label>
-        <button type="submit" class="primary">Добавить запись</button>
-      </form>
-    </div>
+    <footer>
+      <span>Навигационный хаб</span>
+      <span class="hint">Клавиши: 1 — Calendar, 2 — Service</span>
+    </footer>
   </div>
 
   <script>
-    const STORAGE_KEY = 'private_intimacy_calendar_v1';
-    const PERIOD_KEY = 'private_partner_period_v1';
-    const SETTINGS_KEY = 'private_cycle_settings_v1';
-    const DAY_META_KEY = 'private_day_meta_v1';
-
-    let data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    let periodDays = JSON.parse(localStorage.getItem(PERIOD_KEY) || '{}');
-    let dayMeta = JSON.parse(localStorage.getItem(DAY_META_KEY) || '{}');
-    let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{"cycleLength":28,"periodLength":5,"mode":"male"}');
-    if (!settings.mode) settings.mode = 'male';
-
-    const MALE_MOODS = [
-      '🔥 Отлично',
-      '😊 Хорошо',
-      '🙂 Нормально',
-      '😐 Так себе'
-    ];
-
-    const FEMALE_MOODS = [
-      '🔥 Отлично / Энергично',
-      '😊 Хорошо / Спокойно',
-      '😍 Нежность / Близость',
-      '🙂 Нормально',
-      '😴 Усталость / Сонливость',
-      '😢 Грусть / Слезы',
-      '😠 Раздражение',
-      '😰 Тревога / Стресс',
-      '😐 Так себе'
-    ];
-
-    const SYMPTOMS_LIST = [
-      { key: 'Тянет низ живота', icon: '😣' },
-      { key: 'Спазмы', icon: '⚡' },
-      { key: 'Головная боль', icon: '🤕' },
-      { key: 'Болит грудь', icon: '💗' },
-      { key: 'Вздутие', icon: '🎈' },
-      { key: 'Тошнота', icon: '🤢' },
-      { key: 'Высыпания', icon: '✨' },
-      { key: 'Отеки', icon: '💧' },
-      { key: 'Упадок сил', icon: '🔋' },
-      { key: 'Тяга к сладкому', icon: '🍫' },
-      { key: 'Повыш. либидо', icon: '🔥' },
-      { key: 'Перепады настроения', icon: '🎭' }
-    ];
-
-    const FLOW_LABELS = {
-      spotting: '🩷 Мажущие',
-      light: '💧 Слабые',
-      medium: '🩸 Средние',
-      heavy: '🩸🩸 Обильные'
-    };
-
-    let current = new Date();
-    current.setDate(1);
-    let selectedDateKey = null;
-    let cycleForecast = {
-      predictedPeriod: new Set(),
-      fertileDays: new Set(),
-      ovulationDays: new Set(),
-      nextPeriod: null,
-      nextOvulation: null,
-      nextFertileStart: null,
-      nextFertileEnd: null,
-      avgCycle: 28,
-      avgPeriod: 5,
-      isAuto: false,
-      cyclesCount: 0
-    };
-
-    const appTitle = document.getElementById('appTitle');
-    const monthLabel = document.getElementById('monthLabel');
-    const daysGrid = document.getElementById('daysGrid');
-    const modalBackdrop = document.getElementById('modalBackdrop');
-    const modalDateTitle = document.getElementById('modalDateTitle');
-    const modalCycleStatus = document.getElementById('modalCycleStatus');
-    const entryList = document.getElementById('entryList');
-    const entryForm = document.getElementById('entryForm');
-    const entryRating = document.getElementById('entryRating');
-    const togglePeriodBtn = document.getElementById('togglePeriodBtn');
-    const periodLabelText = document.getElementById('periodLabelText');
-    const cycleLenInput = document.getElementById('cycleLenInput');
-    const periodLenInput = document.getElementById('periodLenInput');
-    const cyclePanel = document.getElementById('cyclePanel');
-    const toggleCycleBtn = document.getElementById('toggleCycleBtn');
-    const femaleDetailsBox = document.getElementById('femaleDetailsBox');
-    const symptomChipsEl = document.getElementById('symptomChips');
-    const flowChipsEl = document.getElementById('flowChips');
-    const modeMaleBtn = document.getElementById('modeMaleBtn');
-    const modeFemaleBtn = document.getElementById('modeFemaleBtn');
-    const legendSymptoms = document.getElementById('legendSymptoms');
-
-    // Генерация чипов симптомов с иконками
-    SYMPTOMS_LIST.forEach(({ key, icon }) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'chip';
-      btn.dataset.symptom = key;
-      btn.innerHTML = `<span class="chip-icon">${icon}</span>${key}`;
-      btn.addEventListener('click', () => {
-        if (!selectedDateKey) return;
-        if (!dayMeta[selectedDateKey]) dayMeta[selectedDateKey] = { flow: '', symptoms: [] };
-        if (!Array.isArray(dayMeta[selectedDateKey].symptoms)) dayMeta[selectedDateKey].symptoms = [];
-        const idx = dayMeta[selectedDateKey].symptoms.indexOf(key);
-        if (idx >= 0) dayMeta[selectedDateKey].symptoms.splice(idx, 1);
-        else dayMeta[selectedDateKey].symptoms.push(key);
-        cleanupDayMeta(selectedDateKey);
-        saveData();
-        updateFemaleControls();
-      });
-      symptomChipsEl.appendChild(btn);
-    });
-
-    // Обработчики чипов силы месячных
-    flowChipsEl.querySelectorAll('.chip').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (!selectedDateKey) return;
-        const flow = btn.dataset.flow;
-        if (!dayMeta[selectedDateKey]) dayMeta[selectedDateKey] = { flow: '', symptoms: [] };
-        if (dayMeta[selectedDateKey].flow === flow) {
-          dayMeta[selectedDateKey].flow = '';
-        } else {
-          dayMeta[selectedDateKey].flow = flow;
-          periodDays[selectedDateKey] = true;
-        }
-        cleanupDayMeta(selectedDateKey);
-        saveData();
-        updatePeriodButton();
-        updateFemaleControls();
-      });
-    });
-
-    function cleanupDayMeta(key) {
-      const m = dayMeta[key];
-      if (!m) return;
-      const hasFlow = Boolean(m.flow);
-      const hasSymptoms = Array.isArray(m.symptoms) && m.symptoms.length > 0;
-      if (!hasFlow && !hasSymptoms) delete dayMeta[key];
-    }
-
-    function applyModeUI() {
-      const isFemale = settings.mode === 'female';
-      document.body.classList.toggle('theme-female', isFemale);
-      appTitle.textContent = isFemale ? 'Личный календарь 🌸' : 'Личный календарь';
-      modeMaleBtn.classList.toggle('active', !isFemale);
-      modeFemaleBtn.classList.toggle('active', isFemale);
-      periodLabelText.textContent = isFemale ? '🩸 День месячных' : '🩸 Месячные у партнера';
-      femaleDetailsBox.classList.toggle('visible', isFemale);
-      legendSymptoms.style.display = isFemale ? 'flex' : 'none';
-
-      const prevVal = entryRating.value;
-      const list = isFemale ? FEMALE_MOODS : MALE_MOODS;
-      entryRating.innerHTML = '';
-      list.forEach(item => {
-        const opt = document.createElement('option');
-        opt.value = item;
-        opt.textContent = item;
-        entryRating.appendChild(opt);
-      });
-      if (list.includes(prevVal)) entryRating.value = prevVal;
-    }
-
-    modeMaleBtn.addEventListener('click', () => {
-      settings.mode = 'male';
-      applyModeUI();
-      saveData();
-    });
-
-    modeFemaleBtn.addEventListener('click', () => {
-      settings.mode = 'female';
-      applyModeUI();
-      saveData();
-    });
-
-    toggleCycleBtn.addEventListener('click', () => {
-      const isCollapsed = cyclePanel.classList.toggle('collapsed');
-      toggleCycleBtn.textContent = isCollapsed ? 'Развернуть ▾' : 'Свернуть ▴';
-      toggleCycleBtn.setAttribute('aria-expanded', String(!isCollapsed));
-    });
-
-    cycleLenInput.value = settings.cycleLength || 28;
-    periodLenInput.value = settings.periodLength || 5;
-
-    function parseKey(key) {
-      const [y, m, d] = key.split('-').map(Number);
-      return new Date(y, m - 1, d);
-    }
-
-    function formatKey(y, m, d) {
-      return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    }
-
-    function dateToKey(date) {
-      return formatKey(date.getFullYear(), date.getMonth(), date.getDate());
-    }
-
-    function addDays(date, days) {
-      const d = new Date(date.getTime());
-      d.setDate(d.getDate() + days);
-      return d;
-    }
-
-    function diffDays(a, b) {
-      const utcA = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
-      const utcB = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
-      return Math.round((utcB - utcA) / 86400000);
-    }
-
-    function formatShortDate(date) {
-      return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
-    }
-
-    function computeCycleForecast() {
-      const allKeys = Object.keys(periodDays).filter(k => periodDays[k]).sort();
-      const predictedPeriod = new Set();
-      const fertileDays = new Set();
-      const ovulationDays = new Set();
-
-      if (allKeys.length === 0) {
-        cycleForecast = {
-          predictedPeriod, fertileDays, ovulationDays,
-          nextPeriod: null, nextOvulation: null,
-          nextFertileStart: null, nextFertileEnd: null,
-          avgCycle: settings.cycleLength, avgPeriod: settings.periodLength, isAuto: false, cyclesCount: 0
-        };
-        updateCyclePanel();
+    document.addEventListener("keydown", function (event) {
+      var tag = event.target && event.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.metaKey || event.ctrlKey || event.altKey) {
         return;
       }
-
-      const groups = [];
-      let currentGroup = [allKeys[0]];
-      for (let i = 1; i < allKeys.length; i++) {
-        const d = parseKey(allKeys[i]);
-        const prev = parseKey(currentGroup[currentGroup.length - 1]);
-        if (diffDays(prev, d) <= 2) {
-          currentGroup.push(allKeys[i]);
-        } else {
-          groups.push(currentGroup);
-          currentGroup = [allKeys[i]];
-        }
+      var link = document.querySelector('[data-shortcut="' + event.key + '"]');
+      if (link && link.href) {
+        window.location.href = link.href;
       }
-      groups.push(currentGroup);
-
-      const cycleStarts = [];
-      const periodLengths = [];
-
-      groups.forEach(groupKeys => {
-        const mainKeys = groupKeys.filter(k => dayMeta[k]?.flow !== 'spotting');
-        const useKeys = mainKeys.length > 0 ? mainKeys : groupKeys;
-        cycleStarts.push(parseKey(useKeys[0]));
-        const len = diffDays(parseKey(useKeys[0]), parseKey(useKeys[useKeys.length - 1])) + 1;
-        if (len >= 2 && len <= 10) periodLengths.push(len);
-      });
-
-      let avgCycle = settings.cycleLength;
-      let isAuto = false;
-      const validDiffs = [];
-      for (let i = 1; i < cycleStarts.length; i++) {
-        const delta = diffDays(cycleStarts[i - 1], cycleStarts[i]);
-        if (delta >= 18 && delta <= 45) validDiffs.push(delta);
-      }
-
-      if (validDiffs.length > 0) {
-        const recent = validDiffs.slice(-6);
-        let weightedSum = 0;
-        let weightTotal = 0;
-        recent.forEach((val, idx) => {
-          const w = idx + 1;
-          weightedSum += val * w;
-          weightTotal += w;
-        });
-        avgCycle = Math.round(weightedSum / weightTotal);
-        isAuto = true;
-      }
-
-      let avgPeriod = settings.periodLength;
-      if (periodLengths.length > 0 && isAuto) {
-        const recentP = periodLengths.slice(-6);
-        avgPeriod = Math.round(recentP.reduce((a, b) => a + b, 0) / recentP.length);
-      }
-
-      const lastStart = cycleStarts[cycleStarts.length - 1];
-      let nextPeriod = null;
-      let nextOvulation = null;
-      let nextFertileStart = null;
-      let nextFertileEnd = null;
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-
-      for (let c = 0; c <= 4; c++) {
-        const cycleStart = addDays(lastStart, c * avgCycle);
-        const nextCycleStart = addDays(cycleStart, avgCycle);
-        const ovulationDate = addDays(nextCycleStart, -14);
-        const fertileStart = addDays(ovulationDate, -5);
-        const fertileEnd = addDays(ovulationDate, 1);
-
-        if (c >= 1) {
-          for (let p = 0; p < avgPeriod; p++) {
-            predictedPeriod.add(dateToKey(addDays(cycleStart, p)));
-          }
-          if (!nextPeriod && cycleStart >= addDays(today, -avgPeriod)) {
-            nextPeriod = cycleStart;
-          }
-        }
-
-        ovulationDays.add(dateToKey(ovulationDate));
-        for (let f = -5; f <= 1; f++) {
-          fertileDays.add(dateToKey(addDays(ovulationDate, f)));
-        }
-
-        if (!nextOvulation && ovulationDate >= addDays(today, -1)) {
-          nextOvulation = ovulationDate;
-          nextFertileStart = fertileStart;
-          nextFertileEnd = fertileEnd;
-        }
-      }
-
-      cycleForecast = {
-        predictedPeriod, fertileDays, ovulationDays,
-        nextPeriod, nextOvulation, nextFertileStart, nextFertileEnd,
-        avgCycle, avgPeriod, isAuto, cyclesCount: validDiffs.length + 1
-      };
-      updateCyclePanel();
-    }
-
-    function updateCyclePanel() {
-      const srcEl = document.getElementById('cycleCalcSource');
-      if (cycleForecast.isAuto) {
-        srcEl.textContent = `Авто-расчёт: цикл ~${cycleForecast.avgCycle} дн. / мес. ~${cycleForecast.avgPeriod} дн.`;
-      } else {
-        srcEl.textContent = `По настройкам: цикл ${cycleForecast.avgCycle} дн. / мес. ${cycleForecast.avgPeriod} дн.`;
-      }
-
-      document.getElementById('nextPeriodText').textContent = cycleForecast.nextPeriod
-        ? formatShortDate(cycleForecast.nextPeriod)
-        : 'Нет данных';
-
-      document.getElementById('nextOvulationText').textContent = cycleForecast.nextOvulation
-        ? formatShortDate(cycleForecast.nextOvulation)
-        : 'Нет данных';
-
-      document.getElementById('nextFertileText').textContent =
-        (cycleForecast.nextFertileStart && cycleForecast.nextFertileEnd)
-          ? `${formatShortDate(cycleForecast.nextFertileStart)} – ${formatShortDate(cycleForecast.nextFertileEnd)}`
-          : 'Нет данных';
-    }
-
-    function saveData() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      localStorage.setItem(PERIOD_KEY, JSON.stringify(periodDays));
-      localStorage.setItem(DAY_META_KEY, JSON.stringify(dayMeta));
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-      computeCycleForecast();
-      renderCalendar();
-      updateStats();
-    }
-
-    function renderCalendar() {
-      const y = current.getFullYear();
-      const m = current.getMonth();
-      monthLabel.textContent = current.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
-      daysGrid.innerHTML = '';
-
-      const firstDay = new Date(y, m, 1);
-      const startOffset = (firstDay.getDay() + 6) % 7;
-      const daysInMonth = new Date(y, m + 1, 0).getDate();
-
-      const today = new Date();
-      const todayKey = formatKey(today.getFullYear(), today.getMonth(), today.getDate());
-      const isFemale = settings.mode === 'female';
-
-      for (let i = 0; i < startOffset; i++) {
-        const empty = document.createElement('div');
-        empty.className = 'day empty';
-        daysGrid.appendChild(empty);
-      }
-
-      for (let d = 1; d <= daysInMonth; d++) {
-        const key = formatKey(y, m, d);
-        const entries = data[key] || [];
-        const isPeriod = Boolean(periodDays[key]);
-        const meta = dayMeta[key];
-        const hasSymptoms = isFemale && meta && Array.isArray(meta.symptoms) && meta.symptoms.length > 0;
-        const isPredicted = !isPeriod && cycleForecast.predictedPeriod.has(key);
-        const isOvulation = !isPeriod && cycleForecast.ovulationDays.has(key);
-        const isFertile = !isPeriod && !isOvulation && cycleForecast.fertileDays.has(key);
-
-        const cell = document.createElement('div');
-        cell.className = 'day';
-        if (key === todayKey) cell.classList.add('today');
-        if (isFertile) cell.classList.add('is-fertile');
-        if (isOvulation) cell.classList.add('is-ovulation');
-        if (isPredicted) cell.classList.add('is-predicted-period');
-        if (entries.length > 0) cell.classList.add('has-entry');
-        if (isPeriod) cell.classList.add('is-period');
-
-        const num = document.createElement('div');
-        num.className = 'day-num';
-        num.textContent = d;
-        cell.appendChild(num);
-
-        if (isOvulation && entries.length === 0 && !isPeriod) {
-          const tag = document.createElement('div');
-          tag.className = 'day-tag';
-          tag.style.color = 'var(--ovulation)';
-          tag.textContent = 'овул.';
-          cell.appendChild(tag);
-        }
-
-        if (entries.length > 0 || isPeriod || isOvulation || isFertile || hasSymptoms) {
-          const dots = document.createElement('div');
-          dots.className = 'dots';
-          if (isPeriod) {
-            const pDot = document.createElement('span');
-            pDot.className = 'dot period-dot';
-            dots.appendChild(pDot);
-          } else if (isOvulation) {
-            const oDot = document.createElement('span');
-            oDot.className = 'dot ov-dot';
-            dots.appendChild(oDot);
-          } else if (isFertile) {
-            const fDot = document.createElement('span');
-            fDot.className = 'dot fert-dot';
-            dots.appendChild(fDot);
-          }
-          if (hasSymptoms) {
-            const sDot = document.createElement('span');
-            sDot.className = 'dot sym-dot';
-            sDot.title = 'Есть симптомы';
-            dots.appendChild(sDot);
-          }
-          const count = Math.min(entries.length, 3);
-          for (let i = 0; i < count; i++) {
-            const dot = document.createElement('span');
-            dot.className = 'dot';
-            dots.appendChild(dot);
-          }
-          cell.appendChild(dots);
-        }
-
-        cell.addEventListener('click', () => openModal(key));
-        daysGrid.appendChild(cell);
-      }
-    }
-
-    function updateStats() {
-      const y = current.getFullYear();
-      const m = String(current.getMonth() + 1).padStart(2, '0');
-      const monthPrefix = `${y}-${m}-`;
-
-      let monthCount = 0;
-      let totalCount = 0;
-      let uniqueDays = 0;
-      let periodMonthCount = 0;
-
-      for (const [key, entries] of Object.entries(data)) {
-        if (!Array.isArray(entries) || entries.length === 0) continue;
-        uniqueDays++;
-        totalCount += entries.length;
-        if (key.startsWith(monthPrefix)) monthCount += entries.length;
-      }
-
-      for (const [key, active] of Object.entries(periodDays)) {
-        if (active && key.startsWith(monthPrefix)) periodMonthCount++;
-      }
-
-      document.getElementById('statMonth').textContent = monthCount;
-      document.getElementById('statPeriodMonth').textContent = periodMonthCount;
-      document.getElementById('statTotal').textContent = totalCount;
-      document.getElementById('statDays').textContent = uniqueDays;
-    }
-
-    function updatePeriodButton() {
-      if (!selectedDateKey) return;
-      const isPeriod = Boolean(periodDays[selectedDateKey]);
-      togglePeriodBtn.classList.toggle('active', isPeriod);
-      togglePeriodBtn.textContent = isPeriod ? 'Отмечено ✓' : 'Отметить';
-
-      const statuses = [];
-      const flow = dayMeta[selectedDateKey]?.flow;
-      if (isPeriod) {
-        statuses.push(flow ? `Месячные (${FLOW_LABELS[flow]})` : '🩸 Отмечен день месячных');
-      } else if (cycleForecast.predictedPeriod.has(selectedDateKey)) {
-        statuses.push('🔮 Прогнозируемый день месячных');
-      }
-      if (cycleForecast.ovulationDays.has(selectedDateKey)) {
-        statuses.push('🥚 Предполагаемая овуляция');
-      } else if (cycleForecast.fertileDays.has(selectedDateKey)) {
-        statuses.push('🌿 Фертильное окно');
-      }
-
-      if (statuses.length > 0) {
-        modalCycleStatus.style.display = 'block';
-        modalCycleStatus.textContent = statuses.join(' · ');
-      } else {
-        modalCycleStatus.style.display = 'none';
-      }
-    }
-
-    function updateFemaleControls() {
-      if (!selectedDateKey) return;
-      const meta = dayMeta[selectedDateKey] || { flow: '', symptoms: [] };
-      flowChipsEl.querySelectorAll('.chip').forEach(btn => {
-        btn.classList.toggle('active', meta.flow === btn.dataset.flow);
-      });
-      symptomChipsEl.querySelectorAll('.chip').forEach(btn => {
-        btn.classList.toggle('active', Array.isArray(meta.symptoms) && meta.symptoms.includes(btn.dataset.symptom));
-      });
-    }
-
-    function openModal(key) {
-      selectedDateKey = key;
-      const dateObj = parseKey(key);
-      modalDateTitle.textContent = dateObj.toLocaleDateString('ru-RU', {
-        day: 'numeric', month: 'long', year: 'numeric'
-      });
-
-      const now = new Date();
-      document.getElementById('entryTime').value =
-        `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      document.getElementById('entryNote').value = '';
-
-      updatePeriodButton();
-      updateFemaleControls();
-      renderEntries();
-      modalBackdrop.classList.add('open');
-    }
-
-    function closeModal() {
-      modalBackdrop.classList.remove('open');
-      selectedDateKey = null;
-    }
-
-    togglePeriodBtn.addEventListener('click', () => {
-      if (!selectedDateKey) return;
-      if (periodDays[selectedDateKey]) {
-        delete periodDays[selectedDateKey];
-        if (dayMeta[selectedDateKey]) {
-          dayMeta[selectedDateKey].flow = '';
-          cleanupDayMeta(selectedDateKey);
-        }
-      } else {
-        periodDays[selectedDateKey] = true;
-      }
-      saveData();
-      updatePeriodButton();
-      updateFemaleControls();
     });
-
-    cycleLenInput.addEventListener('change', () => {
-      const val = Math.max(18, Math.min(45, Number(cycleLenInput.value) || 28));
-      cycleLenInput.value = val;
-      settings.cycleLength = val;
-      saveData();
-    });
-
-    periodLenInput.addEventListener('change', () => {
-      const val = Math.max(2, Math.min(10, Number(periodLenInput.value) || 5));
-      periodLenInput.value = val;
-      settings.periodLength = val;
-      saveData();
-    });
-
-    function renderEntries() {
-      entryList.innerHTML = '';
-      const entries = data[selectedDateKey] || [];
-
-      if (entries.length === 0) {
-        entryList.innerHTML = '<div style="color: var(--muted); font-size: 0.85rem;">Записей за этот день пока нет.</div>';
-        return;
-      }
-
-      entries.forEach((item, index) => {
-        const el = document.createElement('div');
-        el.className = 'entry-item';
-        el.innerHTML = `
-          <div class="entry-meta">
-            <div><strong>${item.time}</strong> · ${item.protected ? 'С защитой' : 'Без защиты'} · ${escapeHtml(item.rating)}</div>
-            ${item.note ? `<div class="entry-note">${escapeHtml(item.note)}</div>` : ''}
-          </div>
-          <button type="button" data-idx="${index}">Удалить</button>
-        `;
-        el.querySelector('button').addEventListener('click', () => {
-          data[selectedDateKey].splice(index, 1);
-          if (data[selectedDateKey].length === 0) delete data[selectedDateKey];
-          saveData();
-          renderEntries();
-        });
-        entryList.appendChild(el);
-      });
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, c => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      })[c]);
-    }
-
-    entryForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      if (!selectedDateKey) return;
-
-      const entry = {
-        time: document.getElementById('entryTime').value,
-        protected: document.getElementById('entryProtected').checked,
-        rating: entryRating.value,
-        note: document.getElementById('entryNote').value.trim()
-      };
-
-      if (!data[selectedDateKey]) data[selectedDateKey] = [];
-      data[selectedDateKey].push(entry);
-      saveData();
-      renderEntries();
-      document.getElementById('entryNote').value = '';
-    });
-
-    document.getElementById('prevMonth').addEventListener('click', () => {
-      current.setMonth(current.getMonth() - 1);
-      renderCalendar();
-      updateStats();
-    });
-
-    document.getElementById('nextMonth').addEventListener('click', () => {
-      current.setMonth(current.getMonth() + 1);
-      renderCalendar();
-      updateStats();
-    });
-
-    document.getElementById('closeModal').addEventListener('click', closeModal);
-    modalBackdrop.addEventListener('click', (e) => {
-      if (e.target === modalBackdrop) closeModal();
-    });
-
-    // Экспорт JSON (v4 совместимый)
-    document.getElementById('exportBtn').addEventListener('click', () => {
-      const backup = {
-        version: 4,
-        entries: data,
-        periodDays: periodDays,
-        dayMeta: dayMeta,
-        settings: settings
-      };
-      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `calendar-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    // Импорт JSON (поддержка v1–v4)
-    const importFile = document.getElementById('importFile');
-    document.getElementById('importBtn').addEventListener('click', () => importFile.click());
-    importFile.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const imported = JSON.parse(reader.result);
-          if (typeof imported === 'object' && imported !== null) {
-            if (imported.version >= 2 && imported.entries) {
-              data = imported.entries;
-              periodDays = imported.periodDays || {};
-              dayMeta = imported.dayMeta || {};
-              if (imported.settings) {
-                settings = Object.assign({ cycleLength: 28, periodLength: 5, mode: 'male' }, imported.settings);
-                cycleLenInput.value = settings.cycleLength || 28;
-                periodLenInput.value = settings.periodLength || 5;
-              }
-            } else {
-              data = imported;
-            }
-            applyModeUI();
-            saveData();
-            alert('Данные успешно импортированы.');
-          }
-        } catch {
-          alert('Ошибка чтения JSON файла.');
-        }
-      };
-      reader.readAsText(file);
-      importFile.value = '';
-    });
-
-    applyModeUI();
-    computeCycleForecast();
-    renderCalendar();
-    updateStats();
   </script>
 </body>
 </html>
