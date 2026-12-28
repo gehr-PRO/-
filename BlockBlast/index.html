@@ -202,6 +202,23 @@
     .slot.disabled { opacity: 0.45; border-color: rgba(255, 93, 122, 0.35); }
     .slot canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
     .slot canvas:active { cursor: grabbing; }
+    #drag-ghost {
+      position: fixed;
+      left: 0;
+      top: 0;
+      pointer-events: none;
+      z-index: 120;
+      display: none;
+      transform-origin: top left;
+      will-change: transform, left, top;
+      opacity: 1;
+    }
+    .drag-ghost-cell {
+      position: absolute;
+      border-radius: 7px;
+      box-sizing: border-box;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
     canvas#drag-layer {
       position: fixed;
       inset: 0;
@@ -419,6 +436,7 @@
       background: rgba(255, 255, 255, 0.08);
       cursor: pointer;
     }
+      #status-hint { display: none !important; }
   </style>
 </head>
 <body>
@@ -454,7 +472,7 @@
     <div class="combo-strip">
       <div class="combo-badge" id="combo-badge">🔥 COMBO x<span id="combo-num">1</span></div>
       <div style="display:flex;align-items:center;gap:8px;">
-        <span id="status-hint">Перетащите фигуру на поле 8×8</span>
+        <span id="status-hint" hidden>Перетащите фигуру на поле 8×8</span>
         <button class="status-action" id="show-gameover-btn">Итог</button>
       </div>
     </div>
@@ -481,6 +499,7 @@
   </div>
 
   <canvas id="drag-layer"></canvas>
+  <div id="drag-ghost" aria-hidden="true"></div>
 
   <div class="overlay" id="gameover-overlay">
     <div class="modal">
@@ -698,6 +717,57 @@
       const dragCanvas = document.getElementById('drag-layer');
       const dragCtx = dragCanvas.getContext('2d');
       const ghostGrid = document.getElementById('ghost-grid');
+      const dragGhost = document.getElementById('drag-ghost');
+      function hideDragGhost() {
+        dragGhostKey = '';
+        if (dragGhost) {
+          dragGhost.style.display = 'none';
+          dragGhost.innerHTML = '';
+        }
+      }
+      let dragGhostKey = '';
+      function syncDragGhost(piece, clientX, clientY, cellSize) {
+        if (!dragGhost || !piece || !cellSize) {
+          hideDragGhost();
+          return;
+        }
+        const m = piece.matrix;
+        const liftY = Math.min(58, Math.max(24, clientY * 0.14));
+        const pieceW = m[0].length * cellSize;
+        const pieceH = m.length * cellSize;
+        const ox = clientX - pieceW / 2;
+        const oy = Math.max(4, clientY - liftY - pieceH / 2);
+        const colPal = PALETTE[piece.color] || PALETTE[1];
+        const key = `${piece.color}|${Math.round(cellSize)}|${JSON.stringify(m)}`;
+        dragGhost.style.display = 'block';
+        dragGhost.style.transform = `translate3d(${ox}px, ${oy}px, 0)`;
+        dragGhost.style.left = '0px';
+        dragGhost.style.top = '0px';
+        dragGhost.style.width = pieceW + 'px';
+        dragGhost.style.height = pieceH + 'px';
+        if (key !== dragGhostKey) {
+          dragGhostKey = key;
+          const frag = document.createDocumentFragment();
+          const pad = Math.max(1.5, cellSize * 0.06);
+          for (let r = 0; r < m.length; r++) {
+            for (let c = 0; c < m[0].length; c++) {
+              if (!m[r][c]) continue;
+              const cellEl = document.createElement('div');
+              cellEl.className = 'drag-ghost-cell';
+              cellEl.style.left = (c * cellSize + pad) + 'px';
+              cellEl.style.top = (r * cellSize + pad) + 'px';
+              cellEl.style.width = Math.max(4, cellSize - pad * 2) + 'px';
+              cellEl.style.height = Math.max(4, cellSize - pad * 2) + 'px';
+              cellEl.style.background = `linear-gradient(160deg, ${colPal.light}, ${colPal.main} 55%, ${colPal.dark})`;
+              cellEl.style.border = '2px solid rgba(255,255,255,0.85)';
+              frag.appendChild(cellEl);
+            }
+          }
+          dragGhost.innerHTML = '';
+          dragGhost.appendChild(frag);
+        }
+      }
+
       function clearGhostGrid() {
         if (ghostGrid) ghostGrid.innerHTML = '';
       }
@@ -1058,6 +1128,7 @@
 
       function rescueBoardWithQuiz() {
         drag = null;
+        hideDragGhost();
         dragCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
 
         gameoverOverlay.classList.remove('show');
@@ -1170,6 +1241,7 @@
         dock[slotIndex] = null;
         drag = null;
         clearGhostGrid();
+        hideDragGhost();
         dragCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
         renderDock(false);
         sound.place();
@@ -1256,6 +1328,8 @@
           gameoverOverlay.classList.add('show');
         }
         if (typeof saveRun === 'function') saveRun();
+        forceBoardRedraw();
+        requestAnimationFrame(() => forceBoardRedraw());
         return true;
       }
 
@@ -1292,6 +1366,7 @@
         const target = piece ? getTargetCell(piece, clientX, clientY) : null;
         drag = null;
         clearGhostGrid();
+        hideDragGhost();
         dragCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
         if (target) {
           commitMove(slotIdx, target.row, target.col);
@@ -1321,6 +1396,10 @@
         drag.x = e.clientX;
         drag.y = e.clientY;
         drag.target = dock[drag.slot] ? getTargetCell(dock[drag.slot], e.clientX, e.clientY) : null;
+        if (dock[drag.slot] && boardWrap) {
+          const r = boardWrap.getBoundingClientRect();
+          if (r.width >= 8) syncDragGhost(dock[drag.slot], drag.x, drag.y, r.width / GRID);
+        }
       }, { passive: false });
 
       window.addEventListener('pointerup', (e) => {
@@ -1330,10 +1409,53 @@
       window.addEventListener('pointercancel', (e) => {
         if (!drag || drag.pointerId !== e.pointerId) return;
         drag = null;
+        hideDragGhost();
         dragCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       });
 
+      let renderScheduled = false;
+      function scheduleRender() {
+        if (renderScheduled) return;
+        renderScheduled = true;
+        requestAnimationFrame(() => {
+          renderScheduled = false;
+          render();
+        });
+      }
+      function forceBoardRedraw() {
+        try {
+          const rect = boardWrap.getBoundingClientRect();
+          const w = rect.width;
+          const h = rect.height;
+          if (w >= 8 && h >= 8) {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+            const bw = Math.max(1, Math.round(w));
+            const bh = Math.max(1, Math.round(h));
+            boardCanvas.width = Math.round(bw * dpr);
+            boardCanvas.height = Math.round(bh * dpr);
+            lastBoardW = boardCanvas.width;
+            lastBoardH = boardCanvas.height;
+            lastDpr = dpr;
+            boardCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            boardCtx.clearRect(0, 0, bw, bh);
+            for (let r = 0; r < GRID; r++) {
+              for (let c = 0; c < GRID; c++) {
+                drawRoundedRect(boardCtx, c * (bw / GRID) + 2, r * (bh / GRID) + 2, (bw / GRID) - 4, (bh / GRID) - 4, 7);
+                boardCtx.fillStyle = 'rgba(255,255,255,0.04)';
+                boardCtx.fill();
+                if (board[r][c] !== 0) {
+                  boardCtx.globalAlpha = 1;
+                  drawBlock(boardCtx, c * (bw / GRID), r * (bh / GRID), bw / GRID, board[r][c], 1);
+                }
+              }
+            }
+          }
+          renderDock(true);
+        } catch (_) {}
+      }
+
       function render() {
+        try {
         displayScore += (score - displayScore) * 0.22;
         if (Math.abs(score - displayScore) < 0.5) displayScore = score;
         scoreEl.textContent = String(Math.round(displayScore));
@@ -1343,7 +1465,7 @@
         const w = rect.width;
         const h = rect.height;
         if (w < 8 || h < 8) {
-          requestAnimationFrame(render);
+          scheduleRender();
           return;
         }
         const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -1463,7 +1585,8 @@
           boardCtx.globalAlpha = Math.max(0, p.life);
           boardCtx.fillStyle = p.color;
           boardCtx.beginPath();
-          boardCtx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+          const rRadius = Math.max(0.1, p.size * Math.max(0, p.life));
+          boardCtx.arc(p.x, p.y, rRadius, 0, Math.PI * 2);
           boardCtx.fill();
           boardCtx.restore();
           if (p.life <= 0) particles.splice(i, 1);
@@ -1492,6 +1615,7 @@
         }
         dragCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         if (!drag || !dock[drag.slot]) clearGhostGrid();
+        hideDragGhost();
         dragCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
         if (drag && dock[drag.slot]) {
           const piece = dock[drag.slot];
@@ -1506,8 +1630,13 @@
               if (m[r][c]) drawBlock(dragCtx, ox + c * cell, oy + r * cell, cell, piece.color, 0.96);
             }
           }
+          syncDragGhost(piece, drag.x, drag.y, cell);
+        } else {
+          hideDragGhost();
         }
-        requestAnimationFrame(render);
+        } catch (_) {} finally {
+          scheduleRender();
+        }
       }
 
       function resetGame() {
@@ -1639,7 +1768,10 @@
       themeBtn.addEventListener('click', () => {
         themeIdx = (themeIdx + 1) % THEMES.length;
         localStorage.setItem(STORAGE_THEME, THEMES[themeIdx].id);
-        applyThemeAndPrefs();
+  
+
+
+      applyThemeAndPrefs();
       });
       vibroBtn.addEventListener('click', () => {
         vibroOn = !vibroOn;
@@ -1818,7 +1950,7 @@
       syncSoundBtn();
       if (!loadRun()) { resetGame(); } else { comboBadge.classList.toggle('active', combo > 1); comboNum.textContent = String(combo); updateSlotStates(); if (isGameOver) { showGameoverBtn.classList.add('show'); document.getElementById('final-score').textContent = String(score); document.getElementById('final-best').textContent = String(bestScore); gameoverOverlay.classList.add('show'); } }
       resizeCanvases();
-      requestAnimationFrame(render);
+      scheduleRender();
     })();
   </script>
 </body>
