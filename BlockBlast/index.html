@@ -125,6 +125,18 @@
       transition: opacity 0.18s ease, transform 0.18s ease;
     }
     .combo-badge.active { opacity: 1; transform: translateY(0); }
+    .status-action {
+      border: 1px solid rgba(255, 209, 92, 0.45);
+      background: rgba(255, 209, 92, 0.14);
+      color: var(--gold);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+    }
+    .status-action.show { display: inline-flex; align-items: center; gap: 4px; }
     .board-wrap {
       position: relative;
       width: 100%;
@@ -158,7 +170,7 @@
       min-height: 92px;
       transition: opacity 0.2s ease;
     }
-    .slot.disabled { opacity: 0.32; }
+    .slot.disabled { opacity: 0.45; border-color: rgba(255, 93, 122, 0.35); }
     .slot canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
     .slot canvas:active { cursor: grabbing; }
     canvas#drag-layer {
@@ -203,45 +215,46 @@
     .overlay {
       position: fixed;
       inset: 0;
-      background: rgba(7, 9, 20, 0.76);
-      backdrop-filter: blur(8px);
+      background: rgba(7, 9, 20, 0.42);
+      backdrop-filter: blur(2px);
       display: none;
-      align-items: center;
+      align-items: flex-end;
       justify-content: center;
       padding: 20px;
       z-index: 60;
     }
+    .overlay.centered { align-items: center; background: rgba(7, 9, 20, 0.72); backdrop-filter: blur(6px); }
     .overlay.show { display: flex; }
     .modal {
       width: 100%;
       max-width: 360px;
-      background: #171c3f;
+      background: rgba(23, 28, 63, 0.96);
       border: 1px solid var(--panel-border);
       border-radius: 22px;
-      padding: 24px 20px;
+      padding: 20px;
       text-align: center;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
     }
-    .modal h2 { margin: 0 0 6px; font-size: 24px; }
-    .modal p { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+    .modal h2 { margin: 0 0 6px; font-size: 22px; }
+    .modal p { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
     .modal-scores {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
     .modal-box {
       background: rgba(255, 255, 255, 0.05);
       border-radius: 14px;
-      padding: 12px;
+      padding: 10px;
     }
-    .modal-box .num { font-size: 22px; font-weight: 800; }
+    .modal-box .num { font-size: 21px; font-weight: 800; }
     .btn-primary {
       width: 100%;
       border: 0;
       border-radius: 14px;
-      padding: 13px 16px;
-      font-size: 15px;
+      padding: 12px 14px;
+      font-size: 14px;
       font-weight: 800;
       color: #0b0e23;
       background: linear-gradient(135deg, var(--gold), #ff9f43);
@@ -255,7 +268,7 @@
       font-size: 14px;
       font-weight: 700;
       color: var(--text);
-      background: rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.08);
       cursor: pointer;
     }
   </style>
@@ -292,7 +305,10 @@
 
     <div class="combo-strip">
       <div class="combo-badge" id="combo-badge">🔥 COMBO x<span id="combo-num">1</span></div>
-      <div id="status-hint">Перетащите фигуру на поле 8×8</div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span id="status-hint">Перетащите фигуру на поле 8×8</span>
+        <button class="status-action" id="show-gameover-btn">Итог</button>
+      </div>
     </div>
 
     <div class="board-wrap" id="board-wrap">
@@ -311,7 +327,7 @@
   <div class="overlay" id="gameover-overlay">
     <div class="modal">
       <h2>Ходов больше нет</h2>
-      <p id="new-best-note">Отличная попытка!</p>
+      <p id="new-best-note">Финальное поле сохранено для просмотра.</p>
       <div class="modal-scores">
         <div class="modal-box">
           <div class="stat-label" style="justify-content:center">Счёт</div>
@@ -322,11 +338,14 @@
           <div class="num" id="final-best" style="color:var(--gold)">0</div>
         </div>
       </div>
-      <button class="btn-primary" id="play-again-btn">Играть снова</button>
+      <div class="btn-row">
+        <button class="btn-secondary" id="inspect-board-btn">Посмотреть поле</button>
+        <button class="btn-primary" id="play-again-btn">Играть снова</button>
+      </div>
     </div>
   </div>
 
-  <div class="overlay" id="confirm-overlay">
+  <div class="overlay centered" id="confirm-overlay">
     <div class="modal">
       <h2>Начать заново?</h2>
       <p>Текущий прогресс раунда будет сброшен.</p>
@@ -429,6 +448,7 @@
       const comboBadge = document.getElementById('combo-badge');
       const comboNum = document.getElementById('combo-num');
       const statusHint = document.getElementById('status-hint');
+      const showGameoverBtn = document.getElementById('show-gameover-btn');
       const soundBtn = document.getElementById('sound-btn');
       const restartBtn = document.getElementById('restart-btn');
       const gameoverOverlay = document.getElementById('gameover-overlay');
@@ -524,7 +544,7 @@
             }
             return false;
           })();
-          slotEls[i].classList.toggle('disabled', Boolean(piece && !fits && !isGameOver));
+          slotEls[i].classList.toggle('disabled', Boolean(piece && !fits));
         });
       }
 
@@ -701,7 +721,8 @@
           document.getElementById('final-score').textContent = String(score);
           document.getElementById('final-best').textContent = String(bestScore);
           document.getElementById('new-best-note').textContent =
-            score >= bestScore && score > 0 ? '👑 Новый личный рекорд!' : 'Отличная попытка!';
+            score >= bestScore && score > 0 ? '👑 Новый рекорд! Поле сохранено.' : 'Финальное поле сохранено для просмотра.';
+          showGameoverBtn.classList.add('show');
           gameoverOverlay.classList.add('show');
         }
         return true;
@@ -879,6 +900,7 @@
         floatTexts = [];
         flashCells = [];
         comboBadge.classList.remove('active');
+        showGameoverBtn.classList.remove('show');
         statusHint.textContent = 'Перетащите фигуру на поле 8×8';
         gameoverOverlay.classList.remove('show');
         confirmOverlay.classList.remove('show');
@@ -890,6 +912,13 @@
       restartBtn.addEventListener('click', () => {
         if (score > 0 && !isGameOver) confirmOverlay.classList.add('show');
         else resetGame();
+      });
+      document.getElementById('inspect-board-btn').addEventListener('click', () => {
+        gameoverOverlay.classList.remove('show');
+        statusHint.textContent = 'Финальное поле — ↻ для рестарта';
+      });
+      showGameoverBtn.addEventListener('click', () => {
+        if (isGameOver) gameoverOverlay.classList.add('show');
       });
       document.getElementById('cancel-restart-btn').addEventListener('click', () => confirmOverlay.classList.remove('show'));
       document.getElementById('confirm-restart-btn').addEventListener('click', resetGame);
