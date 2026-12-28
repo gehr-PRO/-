@@ -10,7 +10,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%23101828%27/%3E%3Cpath d=%27M14 42h36l-3-11-7-3-4-9H28l-4 9-7 3z%27 fill=%27%233dc7ff%27/%3E%3Ccircle cx=%2722%27 cy=%2744%27 r=%275%27 fill=%27%23fff%27/%3E%3Ccircle cx=%2742%27 cy=%2744%27 r=%275%27 fill=%27%23fff%27/%3E%3C/svg%3E">
-<title>Menyoo Auto Service — База клиентов (v36.0)</title>
+<title>Menyoo Auto Service — База клиентов (v36.2)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bad+Script&family=Comfortaa:wght@500;700&family=Cormorant+Garamond:ital,wght@0,700;1,700&family=EB+Garamond:wght@600;800&family=Fira+Code:wght@400;700&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;700&family=Kelly+Slab&family=Lobster&family=Marck+Script&family=Montserrat:ital,wght@0,500;0,700;0,900;1,700&family=Neucha&family=Oswald:wght@500;700&family=Pacifico&family=Playfair+Display:ital,wght@0,700;1,700&family=Press+Start+2P&family=PT+Mono&family=PT+Sans+Narrow:wght@400;700&family=Roboto+Condensed:ital,wght@0,400;0,700;1,700&family=Roboto:wght@400;500;700&family=Rubik:wght@400;600;700&family=Russo+One&family=Shantell+Sans:wght@500;700&family=Sofia+Sans+Extra+Condensed:wght@700;900&family=Tinos:wght@400;700&family=Unbounded:wght@500;700;900&family=Yanone+Kaffeesatz:wght@500;700&display=swap&subset=cyrillic" rel="stylesheet">
@@ -2080,6 +2080,55 @@
     padding: 0 1px;
     border-radius: 2px;
   }
+  .plate-main {
+    align-items: baseline;
+  }
+  .plate-slot.plate-slot--letter {
+    font-size: 0.78em;
+    line-height: 1;
+  }
+  .plate-slot.plate-slot--digit {
+    font-size: 1.16em;
+    line-height: 1;
+  }
+  .plate-input-display {
+    position: relative;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    min-height: 41px;
+    padding: 6px 12px !important;
+  }
+  .plate-input-display .plate-badge-main {
+    font-size: 18px;
+    padding: 0;
+  }
+  .plate-input-display .plate-ch-letter {
+    font-size: 0.78em;
+  }
+  .plate-input-display .plate-ch-digit {
+    font-size: 1.16em;
+  }
+  .plate-input-display.is-placeholder {
+    opacity: 0.52;
+  }
+  .plate-input-display .plate-display-region {
+    margin-left: 6px;
+    padding-left: 6px;
+    border-left: 1px solid var(--divider);
+    font-size: 15px;
+    opacity: 0.9;
+  }
+  .plate-input-native-hidden {
+    position: absolute !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    margin: 0 !important;
+  }
   .plate-slot.active {
     background: var(--accent);
     color: var(--accent-text);
@@ -2552,6 +2601,139 @@
     color: var(--accent);
   }
 
+
+  /* =====================================================================
+     ЕДИНЫЙ КОМПОНЕНТ ОТОБРАЖЕНИЯ ГОСНОМЕРА (.plate-badge)
+     ===================================================================== */
+  .plate-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    background: #ffffff;
+    color: #0b0d10;
+    border: 2px solid #0b0d10;
+    border-radius: calc(var(--panel-radius) * 0.42);
+    font-family: var(--mono-font);
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    flex-shrink: 0;
+    user-select: none;
+    overflow: hidden;
+    vertical-align: middle;
+  }
+  button.plate-badge {
+    cursor: pointer;
+    padding: 0;
+  }
+  button.plate-badge:hover {
+    filter: brightness(0.95);
+  }
+  .plate-badge-main {
+    display: inline-flex;
+    align-items: baseline;
+    justify-content: center;
+    letter-spacing: 0.04em;
+  }
+  .plate-ch-letter {
+    font-size: 0.78em;
+    line-height: 1;
+    display: inline-block;
+  }
+  .plate-ch-digit {
+    font-size: 1.16em;
+    line-height: 1;
+    display: inline-block;
+    margin: 0 0.02em;
+  }
+  .plate-badge-region {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-left: 2px solid #0b0d10;
+    letter-spacing: 0.04em;
+    height: 100%;
+  }
+  /* Размеры */
+  .plate-badge--sm .plate-badge-main {
+    font-size: 13px;
+    padding: 3px 6px;
+  }
+  .plate-badge--sm .plate-badge-region {
+    font-size: 11px;
+    padding: 3px 5px;
+    min-width: 26px;
+  }
+  .plate-badge--md .plate-badge-main {
+    font-size: 17px;
+    padding: 4px 8px;
+  }
+  .plate-badge--md .plate-badge-region {
+    font-size: 13px;
+    padding: 4px 7px;
+    min-width: 34px;
+  }
+  .plate-badge--lg {
+    border-width: 2.5px;
+  }
+  .plate-badge--lg .plate-badge-main {
+    font-size: 24px;
+    padding: 6px 12px;
+    letter-spacing: 2px;
+  }
+  .plate-badge--lg .plate-badge-region {
+    font-size: 18px;
+    padding: 6px 10px;
+    border-left-width: 2.5px;
+    min-width: 46px;
+  }
+  /* Адаптация под темы */
+  [data-theme="menyoo"] .plate-badge {
+    border-radius: 0;
+  }
+  [data-theme="gta6"] .plate-badge {
+    border-radius: 8px;
+    border-color: #ff9f68;
+    box-shadow: 0 0 10px rgba(255, 58, 140, 0.22);
+  }
+  [data-theme="gta6"] .plate-badge-region {
+    border-left-color: #ff9f68;
+  }
+  [data-theme="sanandreas"] .plate-badge {
+    border-radius: 0;
+    border-color: #0b0d10;
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.75);
+  }
+  [data-theme="vicecity"] .plate-badge {
+    border-color: #00f0ff;
+    box-shadow: 0 0 8px rgba(0, 240, 255, 0.38);
+  }
+  [data-theme="vicecity"] .plate-badge-region {
+    border-left-color: #00f0ff;
+  }
+  [data-theme="stalker"] .plate-badge {
+    background: #e6e0c5;
+    border-color: #c8a24a;
+  }
+  [data-theme="stalker"] .plate-badge-region {
+    border-left-color: #c8a24a;
+  }
+  [data-theme="marlboro"] .plate-badge {
+    border-color: #141414;
+  }
+  [data-theme="pravda"] .plate-badge {
+    background: #f7f1e3;
+    border-color: #1c1915;
+  }
+  [data-theme="cocacola"] .plate-badge {
+    border-color: #141414;
+  }
+  #cardPlate.clickable-copy {
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+  }
+
 </style>
 </head>
 <body>
@@ -2674,7 +2856,8 @@
       <form id="addClientForm" novalidate style="display:flex;flex-direction:column;gap:var(--gap);">
         <div class="field-group">
           <label class="field-label" for="plateInput">Гос номер *</label>
-          <input class="field-input plate-input" id="plateInput" type="text" placeholder="А123ВС52" maxlength="9" autocomplete="off" readonly inputmode="none">
+          <div class="field-input plate-input plate-input-display is-placeholder" id="plateInputDisplay" role="button" tabindex="0" aria-label="Гос номер"></div>
+          <input class="field-input plate-input plate-input-native-hidden" id="plateInput" type="text" placeholder="А123ВС52" maxlength="9" autocomplete="off" readonly inputmode="none" tabindex="-1">
           <div id="plateKeypadMount"></div>
           <span class="field-hint">Формат РФ: А123ВС52 / А123ВС152 (можно нажимать кнопки или вводить с клавиатуры)</span>
         </div>
@@ -2849,13 +3032,16 @@
                   <span class="hotkey-badge">F5</span>
                 </div>
                 <div class="style-preview-row" id="previewRow">
-                  <span><strong>А123ВС52</strong> · Иван · 9001234567</span>
+                  <span style="display:inline-flex;align-items:center;gap:8px;min-width:0;">
+                    <span class="plate-badge plate-badge--sm"><span class="plate-badge-main"><span class="plate-ch-letter">А</span><span class="plate-ch-digit">123</span><span class="plate-ch-letter">ВС</span></span><span class="plate-badge-region">52</span></span>
+                    <span>Иван · 9001234567</span>
+                  </span>
                   <span>&gt;</span>
                 </div>
               </div>
               <div id="previewViewCard" class="is-hidden">
                 <div class="style-preview-section-title">
-                  <span>Карточка · А123ВС52</span>
+                  <span style="display:inline-flex;align-items:center;gap:6px;">Карточка <span class="plate-badge plate-badge--sm"><span class="plate-badge-main"><span class="plate-ch-letter">А</span><span class="plate-ch-digit">123</span><span class="plate-ch-letter">ВС</span></span><span class="plate-badge-region">52</span></span></span>
                   <span class="hotkey-badge">+79001234567</span>
                 </div>
                 <div class="style-preview-row" id="previewRowCard">
@@ -3294,7 +3480,8 @@
       <div id="clientEditMode" class="is-hidden">
         <div class="field-group">
           <label class="field-label" for="cardPlateInput">Гос номер авто *</label>
-          <input class="field-input plate-input" id="cardPlateInput" type="text" maxlength="9" autocomplete="off" readonly inputmode="none">
+          <div class="field-input plate-input plate-input-display is-placeholder" id="cardPlateInputDisplay" role="button" tabindex="0" aria-label="Гос номер"></div>
+          <input class="field-input plate-input plate-input-native-hidden" id="cardPlateInput" type="text" maxlength="9" autocomplete="off" readonly inputmode="none" tabindex="-1">
           <div id="cardPlateKeypadMount"></div>
           <span class="field-hint">Формат РФ: А123ВС52 / А123ВС152</span>
         </div>
@@ -3517,8 +3704,46 @@
     }, 3000);
   }
 
+  var PLATE_LAT_TO_CYR = { A:"А", B:"В", E:"Е", K:"К", M:"М", H:"Н", O:"О", P:"Р", C:"С", T:"Т", Y:"У", X:"Х" };
   function normalizePlate(value) {
-    return String(value || "").replace(/\s+/g, "").toUpperCase();
+    return String(value || "")
+      .replace(/\s+/g, "")
+      .toUpperCase()
+      .replace(/[ABEKMHOPCTYX]/g, function (ch) { return PLATE_LAT_TO_CYR[ch] || ch; });
+  }
+
+  function parsePlateParts(plate) {
+    var clean = normalizePlate(plate);
+    var m = clean.match(/^([АВЕКМНОРСТУХ]\d{3}[АВЕКМНОРСТУХ]{2})(\d{2,3})$/);
+    if (m) return { main: m[1], region: m[2], isRu: true };
+    return { main: clean || "—", region: "", isRu: false };
+  }
+
+  function createPlateBadge(plate, opts) {
+    var o = opts || {};
+    var parts = parsePlateParts(plate);
+    var el = document.createElement("span");
+    el.className = "plate-badge plate-badge--" + (o.size || "md");
+    el.setAttribute("aria-label", parts.isRu ? (parts.main + " " + parts.region) : parts.main);
+
+    var main = document.createElement("span");
+    main.className = "plate-badge-main";
+    for (var i = 0; i < parts.main.length; i++) {
+      var ch = parts.main[i];
+      var span = document.createElement("span");
+      span.className = /\d/.test(ch) ? "plate-ch-digit" : "plate-ch-letter";
+      span.textContent = ch;
+      main.appendChild(span);
+    }
+    el.appendChild(main);
+
+    if (parts.region) {
+      var reg = document.createElement("span");
+      reg.className = "plate-badge-region";
+      reg.textContent = parts.region;
+      el.appendChild(reg);
+    }
+    return el;
   }
 
   function sanitizeRecord(item, idx) {
@@ -4343,7 +4568,8 @@
     var client = clients.find(function (c) { return c.id === id; });
     if (!client) return;
     currentClientId = client.id;
-    cardPlate.textContent = client.plate;
+    cardPlate.innerHTML = "";
+    cardPlate.appendChild(createPlateBadge(client.plate, { size: "lg" }));
     cardOwner.textContent = client.owner;
     var normalizedPhone = client.phone.replace(/\D/g, "");
     var intlPhone = normalizedPhone.length === 10 ? "7" + normalizedPhone : normalizedPhone;
@@ -4415,9 +4641,7 @@
       btn.type = "button";
       btn.className = "client-item";
 
-      var plate = document.createElement("span");
-      plate.className = "client-item-plate";
-      plate.textContent = c.plate;
+      var plate = createPlateBadge(c.plate, { size: "sm" });
 
       var meta = document.createElement("span");
       meta.className = "client-item-meta";
@@ -4501,10 +4725,12 @@
   });
 
   document.getElementById("copyPlateBtn").addEventListener("click", function () {
-    copyText(cardPlate.textContent, "Госномер");
+    var c = clients.find(function (item) { return item.id === currentClientId; });
+    copyText(c ? c.plate : normalizePlate(cardPlate.textContent), "Госномер");
   });
   cardPlate.addEventListener("click", function () {
-    copyText(cardPlate.textContent, "Госномер");
+    var c = clients.find(function (item) { return item.id === currentClientId; });
+    copyText(c ? c.plate : normalizePlate(cardPlate.textContent), "Госномер");
   });
 
   document.getElementById("copyPhoneBtn").addEventListener("click", function () {
@@ -4591,7 +4817,8 @@
       return;
     }
 
-    cardPlate.textContent = client.plate;
+    cardPlate.innerHTML = "";
+    cardPlate.appendChild(createPlateBadge(client.plate, { size: "lg" }));
     cardOwner.textContent = client.owner;
     cardPhone.textContent = client.phone;
     cardPhone.href = "tel:" + (client.phone.length === 10 ? "+7" + client.phone : "+" + client.phone);
@@ -4613,8 +4840,11 @@
   document.getElementById("deleteClientBtn").addEventListener("click", function () {
     var client = clients.find(function (c) { return c.id === currentClientId; });
     if (!client) return;
-    document.getElementById("deleteConfirmText").textContent =
-      "Удалить клиента " + client.owner + " (" + client.plate + ")? Это действие нельзя отменить.";
+    var delTextEl = document.getElementById("deleteConfirmText");
+    delTextEl.innerHTML = "";
+    delTextEl.appendChild(document.createTextNode("Удалить клиента " + client.owner + " "));
+    delTextEl.appendChild(createPlateBadge(client.plate, { size: "sm" }));
+    delTextEl.appendChild(document.createTextNode("? Это действие нельзя отменить."));
     openModal("deleteConfirmModal");
   });
 
@@ -4799,9 +5029,43 @@
   var PLATE_DIGITS = "1234567890".split("");
   var PLATE_PATTERN = "LDDDLLDDD";
 
+    function renderPlateInputDisplay(inputEl, displayEl, placeholder) {
+    if (!inputEl || !displayEl) return;
+    var val = normalizePlate(inputEl.value).slice(0, 9);
+    var isPlaceholder = !val;
+    var text = val || normalizePlate(placeholder || "А123ВС52");
+    displayEl.classList.toggle("is-placeholder", isPlaceholder);
+    displayEl.innerHTML = "";
+
+    var main = document.createElement("span");
+    main.className = "plate-badge-main";
+    var mainPart = text.slice(0, 6);
+    for (var i = 0; i < mainPart.length; i++) {
+      var ch = mainPart[i];
+      var s = document.createElement("span");
+      var isDigit = i >= 1 && i <= 3;
+      if (val && /\d/.test(ch)) isDigit = true;
+      else if (val && !/\d/.test(ch)) isDigit = false;
+      s.className = isDigit ? "plate-ch-digit" : "plate-ch-letter";
+      s.textContent = ch;
+      main.appendChild(s);
+    }
+    displayEl.appendChild(main);
+
+    var regPart = text.slice(6, 9);
+    if (regPart) {
+      var reg = document.createElement("span");
+      reg.className = "plate-display-region";
+      reg.textContent = regPart;
+      displayEl.appendChild(reg);
+    }
+  }
+
   function createPlateKeypad(mountEl, inputEl, options) {
     if (!mountEl || !inputEl) return null;
     var opts = options || {};
+    var displayEl = opts.displayEl || null;
+    var placeholderText = opts.placeholder || inputEl.getAttribute("placeholder") || "А123ВС52";
     var picker = document.createElement("div");
     picker.className = "plate-picker";
 
@@ -4892,6 +5156,10 @@
     function makeSlot(idx, val) {
       var s = document.createElement("span");
       s.className = "plate-slot";
+      var expected = PLATE_PATTERN[idx];
+      if (idx < 6) {
+        s.classList.add(expected === "D" ? "plate-slot--digit" : "plate-slot--letter");
+      }
       if (val[idx]) {
         s.textContent = val[idx];
       } else {
@@ -4971,6 +5239,7 @@
 
       doneBtn.disabled = !isReady();
       statusBadge.textContent = val.length + " / 9" + (isReady() ? " · OK" : "");
+      if (displayEl) renderPlateInputDisplay(inputEl, displayEl, placeholderText);
     }
 
     clearBtn.addEventListener("click", function () {
@@ -4988,10 +5257,20 @@
 
     inputEl.addEventListener("focus", showPicker);
     inputEl.addEventListener("click", showPicker);
+    if (displayEl) {
+      displayEl.addEventListener("focus", showPicker);
+      displayEl.addEventListener("click", showPicker);
+      displayEl.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          showPicker();
+        }
+      });
+    }
 
     document.addEventListener("mousedown", function (e) {
       if (!picker.classList.contains("open")) return;
-      if (e.target === inputEl || picker.contains(e.target)) return;
+      if (e.target === inputEl || picker.contains(e.target) || (displayEl && (e.target === displayEl || displayEl.contains(e.target)))) return;
       hidePicker();
     });
 
@@ -5019,6 +5298,8 @@
     document.getElementById("plateKeypadMount"),
     plateInput,
     {
+      displayEl: document.getElementById("plateInputDisplay"),
+      placeholder: "А123ВС52",
       doneLabel: "Подтвердить номер",
       onDone: function (val) {
         showToast("Госномер выбран: " + val);
@@ -5031,6 +5312,8 @@
     document.getElementById("cardPlateKeypadMount"),
     cardPlateInput,
     {
+      displayEl: document.getElementById("cardPlateInputDisplay"),
+      placeholder: "А123ВС52",
       doneLabel: "Сохранить номер",
       onDone: function () {
         document.getElementById("saveClientBtn").click();
@@ -5369,9 +5652,7 @@
       btn.type = "button";
       btn.className = "client-item";
 
-      var plate = document.createElement("span");
-      plate.className = "client-item-plate";
-      plate.textContent = c.plate;
+      var plate = createPlateBadge(c.plate, { size: "sm" });
 
       var meta = document.createElement("span");
       meta.className = "client-item-meta";
