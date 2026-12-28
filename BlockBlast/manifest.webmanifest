@@ -1,7 +1,7 @@
 {
   "name": "Block Blast PWA",
   "short_name": "Block Blast",
-  "description": "Казуальная головоломка Block Blast (8x8) с drag-and-drop, комбо, частицами и офлайн-режимом.",
+  "description": "Казуальная головоломка Block Blast (8x8) с drag-and-drop, комбо, частицами и викториной для спасения раунда.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
