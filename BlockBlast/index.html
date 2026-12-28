@@ -774,6 +774,11 @@
           dragCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
 
+        renderDock(force);
+      }
+
+      function renderDock(force = false) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
         slotCanvases.forEach((c, i) => {
           const r = c.parentElement.getBoundingClientRect();
           const sw = Math.max(1, Math.round(r.width));
@@ -1123,8 +1128,8 @@
         statusHint.textContent = combo > 1 ? `Серия комбо: x${combo}` : 'Перетащите фигуру на поле 8×8';
 
         refillDockIfEmpty();
+        renderDock(false);
         updateSlotStates();
-        if (typeof saveRun === 'function') saveRun();
 
         if (!canAnyPieceFit()) {
           isGameOver = true;
@@ -1146,6 +1151,7 @@
           showGameoverBtn.classList.add('show');
           gameoverOverlay.classList.add('show');
         }
+        if (typeof saveRun === 'function') saveRun();
         return true;
       }
 
@@ -1184,17 +1190,26 @@
           drag.y = e.clientY;
           drag.target = getTargetCell(dock[drag.slot], e.clientX, e.clientY);
         });
+        const releaseCap = (id) => {
+          try {
+            if (typeof canvas.releasePointerCapture === 'function' && canvas.hasPointerCapture(id)) {
+              canvas.releasePointerCapture(id);
+            }
+          } catch (_) {}
+        };
         const endDrag = (e) => {
           if (!drag || drag.pointerId !== e.pointerId) return;
           const slotIdx = drag.slot;
           const piece = dock[slotIdx];
           const target = piece ? getTargetCell(piece, e.clientX, e.clientY) : null;
+          releaseCap(e.pointerId);
           drag = null;
           dragCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
           if (target) commitMove(slotIdx, target.row, target.col);
         };
         canvas.addEventListener('pointerup', endDrag);
-        canvas.addEventListener('pointercancel', () => {
+        canvas.addEventListener('pointercancel', (e) => {
+          releaseCap(e.pointerId);
           drag = null;
           dragCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
         });
@@ -1463,6 +1478,16 @@
         try {
           const raw = JSON.parse(localStorage.getItem(STORAGE_RUN) || 'null');
           if (!raw || !Array.isArray(raw.board) || raw.board.length !== GRID || !Array.isArray(raw.dock) || raw.dock.length !== 3) return false;
+          const validBoard = raw.board.every(row => Array.isArray(row) && row.length === GRID && row.every(v => Number.isInteger(v) && v >= 0));
+          const validDock = raw.dock.every(p =>
+            p === null || (
+              p && typeof p === 'object' &&
+              Array.isArray(p.matrix) && p.matrix.length > 0 &&
+              p.matrix.every(row => Array.isArray(row) && row.length > 0) &&
+              Number.isInteger(p.color) && p.color >= 1
+            )
+          );
+          if (!validBoard || !validDock) return false;
           board = raw.board;
           dock = raw.dock;
           score = Number(raw.score || 0);
@@ -1579,7 +1604,15 @@
       }
 
       if (window.ResizeObserver) {
-        const ro = new ResizeObserver(() => resizeCanvases());
+        let roPending = false;
+        const ro = new ResizeObserver(() => {
+          if (roPending) return;
+          roPending = true;
+          requestAnimationFrame(() => {
+            roPending = false;
+            resizeCanvases();
+          });
+        });
         ro.observe(boardWrap);
         const dockEl = document.querySelector('.dock');
         if (dockEl) ro.observe(dockEl);
