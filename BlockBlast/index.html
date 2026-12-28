@@ -503,6 +503,20 @@
     </div>
   </div>
 
+  <div class="overlay centered" id="backup-overlay">
+    <div class="modal">
+      <h2>Бэкап прогресса</h2>
+      <p>Скопируйте JSON для сохранения или вставьте ранее сохранённый бэкап.</p>
+      <textarea id="backup-textarea" rows="5" style="width:100%;border-radius:12px;border:1px solid var(--panel-border);background:rgba(0,0,0,0.3);color:var(--text);padding:10px;font-family:monospace;font-size:12px;resize:none;margin-bottom:10px;" placeholder='{"bestScore":0,...}'></textarea>
+      <div id="backup-feedback" style="min-height:18px;font-size:12px;color:var(--muted);margin-bottom:10px;"></div>
+      <div class="btn-row" style="margin-bottom:8px;">
+        <button class="btn-secondary" id="backup-copy-btn">Копировать</button>
+        <button class="btn-primary" id="backup-apply-btn">Импортировать</button>
+      </div>
+      <button class="btn-secondary" style="width:100%" id="backup-close-btn">Закрыть</button>
+    </div>
+  </div>
+
   <div class="overlay centered" id="confirm-overlay">
     <div class="modal">
       <h2>Начать заново?</h2>
@@ -618,6 +632,11 @@
         }
         return {
           isMuted: () => muted,
+          setMuted(val) {
+            muted = Boolean(val);
+            localStorage.setItem(STORAGE_MUTE, muted ? '1' : '0');
+            return muted;
+          },
           toggle() {
             muted = !muted;
             localStorage.setItem(STORAGE_MUTE, muted ? '1' : '0');
@@ -696,17 +715,31 @@
         localStorage.setItem(STORAGE_USED_Q, JSON.stringify(arr));
       }
 
-      function pickNonRepeatingQuestion() {
+      function formatQuizText(str) {
+        return String(str || '').replace(/`/g, '').replace(/\*/g, '');
+      }
+
+      function pickNonRepeatingQuestion(topic = 'ALL') {
         let used = loadUsedQuestions();
-        const available = QUESTIONS.map((_, idx) => idx).filter(idx => !used.includes(idx));
+        const pool = QUESTIONS
+          .map((item, idx) => ({ item, idx }))
+          .filter(({ item }) => topic === 'ALL' || item.topic === topic)
+          .map(({ idx }) => idx);
+
+        if (pool.length === 0) {
+          return { idx: null, usedCount: used.length, totalInTopic: 0, emptyTopic: true };
+        }
+
+        let available = pool.filter(idx => !used.includes(idx));
         if (available.length === 0) {
-          used = [];
-          for (let i = 0; i < QUESTIONS.length; i++) available.push(i);
+          used = used.filter(idx => !pool.includes(idx));
+          available = pool.slice();
         }
         const chosen = available[Math.floor(Math.random() * available.length)];
         used.push(chosen);
         saveUsedQuestions(used);
-        return { idx: chosen, usedCount: used.length };
+        const usedInTopic = pool.filter(idx => used.includes(idx)).length;
+        return { idx: chosen, usedCount: usedInTopic, totalInTopic: pool.length, emptyTopic: false };
       }
 
       function syncSoundBtn() {
@@ -715,26 +748,47 @@
         soundBtn.classList.toggle('muted', m);
       }
 
-      function resizeCanvases() {
+      let lastBoardW = 0, lastBoardH = 0, lastDpr = 0;
+      let lastSlotW = [0, 0, 0], lastSlotH = [0, 0, 0];
+
+      function resizeCanvases(force = false) {
         const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
         const rect = boardWrap.getBoundingClientRect();
         const bw = Math.max(1, Math.round(rect.width));
         const bh = Math.max(1, Math.round(rect.height));
-        boardCanvas.width = Math.round(bw * dpr);
-        boardCanvas.height = Math.round(bh * dpr);
-        boardCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const targetBW = Math.round(bw * dpr);
+        const targetBH = Math.round(bh * dpr);
 
-        dragCanvas.width = Math.round(window.innerWidth * dpr);
-        dragCanvas.height = Math.round(window.innerHeight * dpr);
-        dragCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (force || targetBW !== lastBoardW || targetBH !== lastBoardH || dpr !== lastDpr) {
+          lastBoardW = targetBW;
+          lastBoardH = targetBH;
+          lastDpr = dpr;
+          boardCanvas.width = targetBW;
+          boardCanvas.height = targetBH;
+          boardCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          const dw = Math.max(1, Math.round(window.innerWidth * dpr));
+          const dh = Math.max(1, Math.round(window.innerHeight * dpr));
+          dragCanvas.width = dw;
+          dragCanvas.height = dh;
+          dragCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
 
         slotCanvases.forEach((c, i) => {
           const r = c.parentElement.getBoundingClientRect();
-          c.width = Math.max(1, Math.round(r.width * dpr));
-          c.height = Math.max(1, Math.round(r.height * dpr));
+          const sw = Math.max(1, Math.round(r.width));
+          const sh = Math.max(1, Math.round(r.height));
+          const targetSW = Math.round(sw * dpr);
+          const targetSH = Math.round(sh * dpr);
+          if (force || targetSW !== lastSlotW[i] || targetSH !== lastSlotH[i] || dpr !== lastDpr) {
+            lastSlotW[i] = targetSW;
+            lastSlotH[i] = targetSH;
+            c.width = targetSW;
+            c.height = targetSH;
+          }
           const ctx = c.getContext('2d');
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          drawSlotPiece(ctx, r.width, r.height, dock[i]);
+          drawSlotPiece(ctx, sw, sh, dock[i]);
         });
       }
 
@@ -930,22 +984,35 @@
 
       function openQuizModal() {
         if (!isGameOver || rescueUsedThisRun) return;
-        const { idx, usedCount } = pickNonRepeatingQuestion();
+        const filterEl = document.getElementById('quiz-topic-filter');
+        const selectedTopic = filterEl ? filterEl.value : 'ALL';
+        const { idx, usedCount, totalInTopic, emptyTopic } = pickNonRepeatingQuestion(selectedTopic);
+        const optsWrap = document.getElementById('quiz-options');
+        optsWrap.innerHTML = '';
+
+        if (emptyTopic || idx === null) {
+          document.getElementById('quiz-topic').textContent = selectedTopic;
+          document.getElementById('quiz-progress').textContent = '0/0';
+          document.getElementById('quiz-question').textContent = 'В выбранной теме пока нет вопросов. Выберите «Все темы».';
+          document.getElementById('quiz-feedback').textContent = '';
+          gameoverOverlay.classList.remove('show');
+          quizOverlay.classList.add('show');
+          return;
+        }
+
         currentQuestionIdx = idx;
         quizAnswered = false;
         const item = QUESTIONS[idx];
 
         document.getElementById('quiz-topic').textContent = item.topic;
-        document.getElementById('quiz-progress').textContent = `Без повторов: ${usedCount}/${QUESTIONS.length}`;
-        document.getElementById('quiz-question').textContent = item.q;
+        document.getElementById('quiz-progress').textContent = `Без повторов: ${usedCount}/${totalInTopic}`;
+        document.getElementById('quiz-question').textContent = formatQuizText(item.q);
         document.getElementById('quiz-feedback').textContent = 'Выберите один вариант ответа.';
 
-        const optsWrap = document.getElementById('quiz-options');
-        optsWrap.innerHTML = '';
         item.opts.forEach((txt, optIdx) => {
           const btn = document.createElement('button');
           btn.className = 'quiz-opt';
-          btn.textContent = txt;
+          btn.textContent = formatQuizText(txt);
           btn.addEventListener('click', () => {
             if (quizAnswered) return;
             quizAnswered = true;
@@ -994,7 +1061,9 @@
           }
         }
         dock[slotIndex] = null;
-        resizeCanvases();
+        drag = null;
+        dragCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        resizeCanvases(true);
         sound.place();
 
         const fullRows = [];
@@ -1117,11 +1186,12 @@
         });
         const endDrag = (e) => {
           if (!drag || drag.pointerId !== e.pointerId) return;
-          const piece = dock[drag.slot];
-          const target = getTargetCell(piece, e.clientX, e.clientY);
-          if (target) commitMove(drag.slot, target.row, target.col);
+          const slotIdx = drag.slot;
+          const piece = dock[slotIdx];
+          const target = piece ? getTargetCell(piece, e.clientX, e.clientY) : null;
           drag = null;
           dragCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          if (target) commitMove(slotIdx, target.row, target.col);
         };
         canvas.addEventListener('pointerup', endDrag);
         canvas.addEventListener('pointercancel', () => {
@@ -1138,6 +1208,11 @@
 
         const rect = boardWrap.getBoundingClientRect();
         const w = rect.width;
+        const h = rect.height;
+        if (w < 8 || h < 8) {
+          requestAnimationFrame(render);
+          return;
+        }
         const cell = w / GRID;
 
         boardCtx.save();
@@ -1260,6 +1335,7 @@
         confirmOverlay.classList.remove('show');
         refillDockIfEmpty();
         updateSlotStates();
+        if (typeof saveRun === 'function') saveRun();
       }
 
       soundBtn.addEventListener('click', () => { sound.toggle(); syncSoundBtn(); });
@@ -1399,26 +1475,54 @@
         } catch { return false; }
       }
 
-      exportBtn.addEventListener('click', async () => {
-        const payload = JSON.stringify({
+      const backupOverlay = document.getElementById('backup-overlay');
+      const backupTextarea = document.getElementById('backup-textarea');
+      const backupFeedback = document.getElementById('backup-feedback');
+
+      function buildBackupJson() {
+        return JSON.stringify({
           bestScore,
           stats,
           theme: THEMES[themeIdx].id,
           vibroOn,
           muted: sound.isMuted(),
           exportedAt: new Date().toISOString()
-        });
-        try {
-          if (navigator.clipboard) await navigator.clipboard.writeText(payload);
-          statusHint.textContent = '📋 Рекорд и настройки скопированы';
-        } catch {
-          window.prompt('Скопируйте JSON бэкапа:', payload);
-        }
+        }, null, 2);
+      }
+
+      exportBtn.addEventListener('click', () => {
+        backupTextarea.value = buildBackupJson();
+        backupFeedback.textContent = 'Нажмите «Копировать», чтобы сохранить JSON.';
+        backupOverlay.classList.add('show');
       });
 
       document.getElementById('import-btn').addEventListener('click', () => {
-        const raw = window.prompt('Вставьте JSON бэкапа для импорта:');
-        if (!raw) return;
+        backupTextarea.value = '';
+        backupFeedback.textContent = 'Вставьте JSON бэкапа и нажмите «Импортировать».';
+        backupOverlay.classList.add('show');
+      });
+
+      document.getElementById('backup-copy-btn').addEventListener('click', async () => {
+        try {
+          if (navigator.clipboard) {
+            await navigator.clipboard.writeText(backupTextarea.value || buildBackupJson());
+            backupFeedback.textContent = '✅ Скопировано в буфер обмена.';
+          } else {
+            backupTextarea.select();
+            backupFeedback.textContent = 'Выделено — нажмите Ctrl+C / Копировать.';
+          }
+        } catch {
+          backupTextarea.select();
+          backupFeedback.textContent = 'Не удалось скопировать автоматически.';
+        }
+      });
+
+      document.getElementById('backup-apply-btn').addEventListener('click', () => {
+        const raw = (backupTextarea.value || '').trim();
+        if (!raw) {
+          backupFeedback.textContent = '⚠️ Поле пустое.';
+          return;
+        }
         try {
           const parsed = JSON.parse(raw);
           if (typeof parsed.bestScore === 'number' && parsed.bestScore >= 0) {
@@ -1441,12 +1545,30 @@
             vibroOn = parsed.vibroOn;
             localStorage.setItem(STORAGE_VIBRO, vibroOn ? '1' : '0');
           }
+          if (typeof parsed.muted === 'boolean') {
+            sound.setMuted(parsed.muted);
+            syncSoundBtn();
+          }
           applyThemeAndPrefs();
+          backupFeedback.textContent = '✅ Бэкап успешно импортирован!';
           statusHint.textContent = '✅ Бэкап успешно импортирован';
         } catch {
-          statusHint.textContent = '⚠️ Некорректный JSON бэкапа';
+          backupFeedback.textContent = '⚠️ Некорректный JSON бэкапа.';
         }
       });
+
+      document.getElementById('backup-close-btn').addEventListener('click', () => {
+        backupOverlay.classList.remove('show');
+      });
+
+      const topicFilterEl = document.getElementById('quiz-topic-filter');
+      if (topicFilterEl) {
+        topicFilterEl.addEventListener('change', () => {
+          if (isGameOver && !rescueUsedThisRun && quizOverlay.classList.contains('show')) {
+            openQuizModal();
+          }
+        });
+      }
 
       const resetHistoryBtn = document.getElementById('quiz-reset-history-btn');
       if (resetHistoryBtn) {
