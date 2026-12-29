@@ -186,40 +186,53 @@
                             </svg>
                             <span>Создать карту</span>
                         </button>
-                        <button
-                            id="export-json-btn"
-                            type="button"
-                            class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
-                            title="Скачать базу всех карт в формате JSON"
-                        >
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
-                            </svg>
-                            <span class="hidden sm:inline">Экспорт JSON</span>
-                        </button>
-                        <button
-                            id="export-csv-btn"
-                            type="button"
-                            class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
-                            title="Выгрузить сводку и нити в CSV (открывается в Excel)"
-                            aria-label="Экспорт CSV/Excel"
-                        >
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18M10 3v18M6 3h12a3 3 0 013 3v12a3 3 0 01-3 3H6a3 3 0 01-3-3V6a3 3 0 013-3z" />
-                            </svg>
-                            <span class="hidden sm:inline">CSV/Excel</span>
-                        </button>
-                        <button
-                            id="import-json-btn"
-                            type="button"
-                            class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
-                            title="Загрузить базу карт из JSON-файла"
-                        >
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12" />
-                            </svg>
-                            <span class="hidden sm:inline">Импорт JSON</span>
-                        </button>
+                        <div class="hidden sm:flex items-center gap-2 flex-wrap">
+                            <button
+                                id="export-json-btn"
+                                type="button"
+                                class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
+                                title="Скачать базу всех карт в формате JSON"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+                                </svg>
+                                <span>Экспорт JSON</span>
+                            </button>
+                            <button
+                                id="export-csv-btn"
+                                type="button"
+                                class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
+                                title="Выгрузить сводку и нити в CSV (открывается в Excel)"
+                                aria-label="Экспорт CSV/Excel"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18M10 3v18M6 3h12a3 3 0 013 3v12a3 3 0 01-3 3H6a3 3 0 01-3-3V6a3 3 0 013-3z" />
+                                </svg>
+                                <span>CSV/Excel</span>
+                            </button>
+                            <button
+                                id="import-json-btn"
+                                type="button"
+                                class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
+                                title="Загрузить базу карт из JSON-файла"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12" />
+                                </svg>
+                                <span>Импорт JSON</span>
+                            </button>
+                        </div>
+                        <div class="relative sm:hidden">
+                            <button id="more-actions-btn" type="button" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-medium">
+                                <span>Ещё</span>
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div id="more-actions-menu" class="hidden absolute right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50">
+                                <button id="m-export-json-btn" type="button" class="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Экспорт JSON</button>
+                                <button id="m-export-csv-btn" type="button" class="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Экспорт CSV/Excel</button>
+                                <button id="m-import-json-btn" type="button" class="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Импорт JSON</button>
+                            </div>
+                        </div>
                         <input type="file" id="import-json-input" accept=".json,application/json" class="hidden">
                     </div>
                 </div>
@@ -260,9 +273,15 @@
 
     <!-- Основной контент -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 no-print">
-        <div class="flex items-center justify-between mb-6">
-            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500">Каталог лент</h2>
-            <span id="results-count" class="text-xs font-medium text-slate-600 bg-slate-200/80 px-3 py-1 rounded-full">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+            <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 mr-1">Каталог лент</h2>
+                <button type="button" data-filter="all" class="filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 text-white">Все</button>
+                <button type="button" data-filter="reed40" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">Бердо № 40</button>
+                <button type="button" data-filter="reed60" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">Бердо № 60</button>
+                <button type="button" data-filter="approved" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">Утверждённые</button>
+            </div>
+            <span id="results-count" class="text-xs font-medium text-slate-600 bg-slate-200/80 px-3 py-1 rounded-full self-start sm:self-auto">
                 Найдено: 0
             </span>
         </div>
@@ -312,6 +331,7 @@
                     <div class="flex items-center gap-2 flex-wrap">
                         <span id="modal-code-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-slate-900 text-white tracking-wide"></span>
                         <span id="modal-reed-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200"></span>
+                        <span id="modal-sync-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">Локально</span>
                     </div>
                     <h2 id="modal-title" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5"></h2>
                 </div>
@@ -359,6 +379,10 @@
                         </svg>
                         <span class="hidden md:inline">Удалить</span>
                     </button>
+                    <label class="inline-flex items-center gap-1 text-xs text-slate-600 px-2 py-1.5 rounded-xl bg-white border border-slate-200 cursor-pointer select-none" title="Печатать только сводку и состав нитей">
+                        <input id="print-summary-only" type="checkbox" class="rounded border-slate-300">
+                        <span>Кратко</span>
+                    </label>
                     <button
                         id="print-btn"
                         type="button"
@@ -749,6 +773,32 @@
         </div>
     </div>
 
+
+        <div id="import-preview-modal" class="hidden fixed inset-0 z-[65] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs no-print">
+        <div class="modal-animate w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50">
+                <h3 class="text-base font-bold text-slate-900">Предпросмотр импорта JSON</h3>
+                <button id="close-import-preview-btn" type="button" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500">✕</button>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+                <p id="import-preview-summary" class="text-slate-700 font-medium"></p>
+                <div class="flex flex-col gap-2">
+                    <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+                        <input type="radio" name="import-mode" value="merge" checked>
+                        <span>Объединить по коду (обновить существующие, добавить новые)</span>
+                    </label>
+                    <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+                        <input type="radio" name="import-mode" value="replace">
+                        <span>Полностью заменить текущую базу</span>
+                    </label>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button id="cancel-import-btn" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-semibold">Отмена</button>
+                    <button id="confirm-import-btn" type="button" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-semibold">Импортировать</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 no-print pointer-events-none"></div>
 
@@ -2240,43 +2290,8 @@
 
         applyRolePermissions();
         saveQueue(loadQueue());
-
-    
-        window.applyCloudCards = function(cloudCards, user) {
-            currentUser = user || null;
-            const badge = document.getElementById('auth-badge');
-            const dot = document.getElementById('auth-dot');
-            const label = document.getElementById('auth-user-label');
-            const openBtn = document.getElementById('auth-open-btn');
-            const logoutBtn = document.getElementById('auth-logout-btn');
-            const syncText = document.getElementById('sync-status-text');
-
-            if (currentUser) {
-                badge.classList.remove('hidden');
-                badge.classList.add('inline-flex');
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-                label.textContent = currentUser.email || currentUser.uid.slice(0, 8);
-                openBtn.textContent = 'Аккаунт';
-                logoutBtn.classList.remove('hidden');
-                if (syncText) syncText.textContent = 'Firestore синхронизировано';
-                if (Array.isArray(cloudCards) && cloudCards.length > 0) {
-                    ribbonsData = cloudCards;
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(ribbonsData));
-                    handleSearch();
-                }
-                scrubSearchAutofill();
-            } else {
-                badge.classList.add('hidden');
-                dot.className = 'w-2 h-2 rounded-full bg-slate-400';
-                label.textContent = 'Гость';
-                openBtn.textContent = 'Войти';
-                logoutBtn.classList.add('hidden');
-                if (syncText) syncText.textContent = 'Локальное сохранение (войдите для облака)';
-            }
-        };
         window.showAppToast = showToast;
-
-    </script>
+</script>
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -2368,9 +2383,16 @@
         window.firebaseSync = {
             async saveCard(card) {
                 if (!auth.currentUser) return;
-                const ref = doc(cardsCollectionRef(auth.currentUser), docIdForCard(card));
+                const id = docIdForCard(card);
+                const ref = doc(cardsCollectionRef(auth.currentUser), id);
                 const payload = serializeCardForFirestore(card);
-                await setDoc(ref, { ...payload, updatedAt: Date.now() }, { merge: true });
+                const ts = Date.now();
+                await setDoc(ref, { ...payload, updatedAt: ts }, { merge: true });
+                await setDoc(doc(db, 'ribbons', id, 'history', String(ts)), {
+                    ...payload,
+                    ts,
+                    actor: auth.currentUser.email || auth.currentUser.uid
+                }).catch(() => {});
             },
             async deleteCard(cardId) {
                 if (!auth.currentUser) return;
