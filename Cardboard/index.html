@@ -124,6 +124,29 @@
         .schema-zoom-wrap { transform-origin: top left; transition: transform 0.15s ease; }
         .paint-active td { cursor: crosshair !important; }
 
+    
+        /* Мобильные боковые отступы для сайта, карточки ленты и окна создания/редактирования */
+        @media (max-width: 639px) {
+            header > div,
+            main,
+            footer > div {
+                padding-left: 18px !important;
+                padding-right: 18px !important;
+            }
+            #ribbon-modal {
+                padding: 14px !important;
+            }
+            #editor-modal {
+                padding: 14px !important;
+            }
+            #print-area,
+            #editor-modal > div {
+                width: calc(100% - 4px) !important;
+                max-width: calc(100vw - 28px) !important;
+                border-radius: 18px !important;
+            }
+        }
+
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans antialiased">
@@ -322,7 +345,7 @@
          ========================================================= -->
     <div
         id="ribbon-modal"
-        class="hidden fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-6 bg-slate-900/50 backdrop-blur-xs overflow-y-auto overflow-x-hidden"
+        class="hidden fixed inset-0 z-40 flex items-center justify-center p-3.5 sm:p-6 bg-slate-900/50 backdrop-blur-xs overflow-y-auto overflow-x-hidden"
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
@@ -562,7 +585,7 @@
          ========================================================= -->
     <div
         id="editor-modal"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-slate-900/60 backdrop-blur-xs overflow-y-auto no-print"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-3.5 sm:p-6 bg-slate-900/60 backdrop-blur-xs overflow-y-auto no-print"
         role="dialog"
         aria-modal="true"
         aria-labelledby="editor-title"
