@@ -148,7 +148,7 @@
                     <!-- Кнопки управления и аккаунт -->
                     <div class="flex items-center gap-2 flex-wrap lg:justify-end">
                         <div id="auth-controls" class="flex items-center gap-1.5 shrink-0">
-                            <span id="auth-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+                            <span id="auth-badge" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
                                 <span id="auth-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
                                 <span id="auth-user-label" class="max-w-[200px] truncate">Гость</span>
                                 <span id="auth-role-badge" class="ml-0.5 px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px] font-bold uppercase shrink-0">viewer</span>
@@ -379,10 +379,20 @@
                         </svg>
                         <span class="hidden md:inline">Удалить</span>
                     </button>
-                    <label class="inline-flex items-center gap-1 text-xs text-slate-600 px-2 py-1.5 rounded-xl bg-white border border-slate-200 cursor-pointer select-none" title="Печатать только сводку и состав нитей">
-                        <input id="print-summary-only" type="checkbox" class="rounded border-slate-300">
-                        <span>Кратко</span>
-                    </label>
+                    <div class="inline-flex items-center gap-2 text-xs text-slate-600 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 select-none" title="Выберите блоки для печати">
+                        <label class="inline-flex items-center gap-1 cursor-pointer">
+                            <input id="print-opt-specs" type="checkbox" checked class="rounded border-slate-300">
+                            <span>Показатели</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1 cursor-pointer">
+                            <input id="print-opt-card" type="checkbox" checked class="rounded border-slate-300">
+                            <span>Картон</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1 cursor-pointer">
+                            <input id="print-opt-draft" type="checkbox" checked class="rounded border-slate-300">
+                            <span>Проборка</span>
+                        </label>
+                    </div>
                     <button
                         id="print-btn"
                         type="button"
@@ -410,7 +420,7 @@
             <!-- Прокручиваемое тело модального окна -->
             <div class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-6">
                 <!-- Ключевые показатели -->
-                <div>
+                <div id="modal-specs-section">
                     <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Ключевые показатели</h3>
                     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" id="modal-specs"></div>
                 </div>
@@ -1811,7 +1821,6 @@
         });
 
         tabButtons.forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
-        printBtn.addEventListener('click', () => window.print());
 
         editBtn.addEventListener('click', () => {
             if (activeRibbonIndex !== null) openEditor(activeRibbonIndex);
@@ -2279,10 +2288,33 @@
             }
         };
 
-        const origApplyCloudCards = window.applyCloudCards;
+        const baseApplyCloudCards = window.applyCloudCards;
         window.applyCloudCards = function(cloudCards, user, cloudRole) {
             currentRole = cloudRole || getUserRole(user);
-            origApplyCloudCards(cloudCards, user);
+            if (typeof baseApplyCloudCards === 'function') {
+                baseApplyCloudCards(cloudCards, user, currentRole);
+            }
+            const badge = document.getElementById('auth-badge');
+            const dot = document.getElementById('auth-dot');
+            const label = document.getElementById('auth-user-label');
+            const openBtn = document.getElementById('auth-open-btn');
+            const logoutBtn = document.getElementById('auth-logout-btn');
+            const syncText = document.getElementById('sync-status-text');
+            if (user) {
+                if (badge) { badge.classList.remove('hidden'); badge.classList.add('inline-flex'); }
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+                if (label) label.textContent = user.email || user.uid.slice(0, 8);
+                if (openBtn) openBtn.textContent = 'Аккаунт';
+                if (logoutBtn) logoutBtn.classList.remove('hidden');
+                if (syncText) syncText.textContent = 'Firestore синхронизировано';
+            } else {
+                if (badge) { badge.classList.add('hidden'); badge.classList.remove('inline-flex'); }
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
+                if (label) label.textContent = 'Гость';
+                if (openBtn) openBtn.textContent = 'Войти';
+                if (logoutBtn) logoutBtn.classList.add('hidden');
+                if (syncText) syncText.textContent = 'Локальное сохранение (войдите для облака)';
+            }
             applyRolePermissions();
             saveQueue(loadQueue());
             if (user) flushSyncQueue();

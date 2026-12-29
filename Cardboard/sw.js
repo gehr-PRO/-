@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ribbon-cards-v4-pwa-v9';
+const CACHE_NAME = 'ribbon-cards-v4-pwa-v10';
 const ASSETS = [
   './',
   './index.html',
