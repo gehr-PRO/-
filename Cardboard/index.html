@@ -1,1 +1,659 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="description" content="PWA-приложение технологических карт лент с оффлайн-режимом и синхронизацией Cloud Firestore." />
+  <title>Карты лент — ХБЛ PWA</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #162032;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --border: #334155;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { margin: 0; font-size: 1.15rem; }
+    .badge {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .badge.ok { color: #86efac; border-color: #166534; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    input, select, button, textarea {
+      font: inherit;
+      color: var(--text);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+    button { cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #0284c7; border-color: #0ea5e9; }
+    button.danger { border-color: #7f1d1d; color: #fca5a5; }
+    main { max-width: 1200px; margin: 0 auto; padding: 24px 20px 64px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .card:hover { border-color: var(--accent); transform: translateY(-2px); transition: 0.15s; }
+    .card h2 { margin: 0; font-size: 1.1rem; }
+    .meta { color: var(--muted); font-size: 0.88rem; }
+    .card-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; }
 
+    dialog {
+      width: min(960px, 95vw);
+      max-height: 90vh;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 0;
+      overflow: auto;
+    }
+    dialog::backdrop { background: rgba(2, 6, 23, 0.75); }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: var(--panel-2);
+      z-index: 5;
+    }
+    .modal-body { padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab.active { background: #0284c7; border-color: #38bdf8; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+    th { background: var(--panel); }
+
+    .draft-matrix {
+      display: inline-grid;
+      gap: 3px;
+      background: var(--panel);
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .draft-cell {
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.75rem;
+    }
+    .draft-cell.on { background: #38bdf8; color: #0f172a; font-weight: 700; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .form-field { display: flex; flex-direction: column; gap: 6px; }
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 50;
+      background: #0f172a;
+      border: 1px solid var(--accent);
+      padding: 10px 16px;
+      border-radius: 10px;
+      display: none;
+    }
+    .toast.show { display: block; }
+
+    @media print {
+      header, .toolbar, .card-actions, .tabs, button, dialog::backdrop { display: none !important; }
+      body, dialog { background: #fff; color: #000; position: static; width: 100%; max-height: none; border: none; }
+      th, td { border-color: #999; }
+      .draft-cell.on { background: #111; color: #fff; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Карты лент</h1>
+      <span id="syncBadge" class="badge">Локально / Оффлайн</span>
+    </div>
+    <div class="toolbar">
+      <input id="searchInput" type="search" placeholder="Поиск по названию, берду, нитям..." />
+      <select id="storageMode">
+        <option value="local">Локально (localStorage)</option>
+        <option value="cloud">Облако (Firestore)</option>
+      </select>
+      <button id="newBtn" class="primary">+ Новая карта</button>
+      <button id="exportJsonBtn">Экспорт JSON</button>
+      <button id="importJsonBtn">Импорт JSON</button>
+      <input id="importFileInput" type="file" accept="application/json" hidden />
+      <button id="installBtn" hidden>Установить PWA</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="cardsGrid" class="grid"></div>
+  </main>
+
+  <dialog id="viewDialog">
+    <div class="modal-head">
+      <h2 id="viewTitle" style="margin:0;"></h2>
+      <div style="display:flex;gap:8px;">
+        <button id="editFromViewBtn">Редактировать</button>
+        <button onclick="window.print()">Печать</button>
+        <button id="closeViewBtn">Закрыть</button>
+      </div>
+    </div>
+    <div class="modal-body" id="viewBody"></div>
+  </dialog>
+
+  <dialog id="editDialog">
+    <div class="modal-head">
+      <h2 id="editTitle" style="margin:0;">Редактор карты</h2>
+      <button id="closeEditBtn">Отмена</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Название ленты</label>
+          <input id="fName" placeholder="Например: ЛРЛ-25-бч-4" />
+        </div>
+        <div class="form-field">
+          <label>Бердо</label>
+          <input id="fReed" placeholder="Бердо № 40" />
+        </div>
+        <div class="form-field">
+          <label>Ширина суровой ленты</label>
+          <input id="fRawWidth" placeholder="25,5 ± 1 мм" />
+        </div>
+        <div class="form-field">
+          <label>Ширина готовой ленты</label>
+          <input id="fFinishedWidth" placeholder="25 ± 1 мм" />
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong>Состав нитей</strong>
+          <button id="addThreadRowBtn" type="button">+ Строка</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Вид</th><th>Назначение</th><th>Кол-во / пл.</th><th>Линейная плотность</th><th>Снование</th><th></th></tr>
+          </thead>
+          <tbody id="editThreadsBody"></tbody>
+        </table>
+      </div>
+
+      <div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+          <strong>Схема картона</strong>
+          <label>Ремиз: <input id="fShafts" type="number" min="1" max="16" style="width:70px;" /></label>
+          <label>Рядов: <input id="fRows" type="number" min="1" max="16" style="width:70px;" /></label>
+          <button id="applyDraftSizeBtn" type="button">Применить</button>
+        </div>
+        <div id="editDraftContainer"></div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button id="saveCardBtn" class="primary">Сохранить карту</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast"></div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA0reMy9aicTGf8rvbbzk5xZ_ZLIiso0oo",
+      authDomain: "cardboard-xbl.firebaseapp.com",
+      projectId: "cardboard-xbl",
+      storageBucket: "cardboard-xbl.firebasestorage.app",
+      messagingSenderId: "30980472673",
+      appId: "1:30980472673:web:7a72339eba8a42fdc10f20",
+      measurementId: "G-CSG9VYWQWL"
+    };
+
+    const STORAGE_KEY = 'hbl_ribbon_cards_v1';
+    const MODE_KEY = 'hbl_storage_mode_v1';
+
+    let db = null;
+    let unsubscribeCloud = null;
+    let ribbons = [];
+    let editingId = null;
+    let viewingId = null;
+    let draftMatrix = [];
+    let deferredPrompt = null;
+
+    const toastEl = document.getElementById('toast');
+    const syncBadge = document.getElementById('syncBadge');
+    const storageModeEl = document.getElementById('storageMode');
+    const cardsGrid = document.getElementById('cardsGrid');
+    const searchInput = document.getElementById('searchInput');
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.remove('show'), 2600);
+    }
+
+    function saveLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(ribbons));
+    }
+
+    async function loadSeedData() {
+      try {
+        const res = await fetch('./data/ribbons.json', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data) && data.length) return data;
+        }
+      } catch (_) {}
+      return [];
+    }
+
+    function normalizeDraft(draft, shafts = 7, rows = 8) {
+      const grid = Array.isArray(draft?.grid) ? draft.grid : [];
+      const out = [];
+      for (let r = 0; r < rows; r++) {
+        const row = [];
+        for (let c = 0; c < shafts; c++) {
+          row.push(grid[r]?.[c] ? 1 : 0);
+        }
+        out.push(row);
+      }
+      return { rows, shafts, grid: out };
+    }
+
+    function renderCards() {
+      const q = searchInput.value.trim().toLowerCase();
+      const filtered = ribbons.filter((item) => {
+        if (!q) return true;
+        const hay = [
+          item.name,
+          item.reed,
+          item.rawWidth,
+          item.finishedWidth,
+          ...(item.threads || []).map((t) => `${t.kind} ${t.role} ${t.tex}`)
+        ].join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (!filtered.length) {
+        cardsGrid.innerHTML = '<p class="meta">Карты лент не найдены. Создайте новую или импортируйте JSON.</p>';
+        return;
+      }
+
+      cardsGrid.innerHTML = filtered.map((item) => {
+        const totalWarp = (item.threads || [])
+          .filter((t) => t.kind !== 'Уток')
+          .reduce((acc, t) => acc + (Number(t.count) || 0), 0);
+        return `
+          <article class="card" data-id="${item.id}">
+            <h2>${escapeHtml(item.name)}</h2>
+            <div class="meta">${escapeHtml(item.reed || 'Бердо не указано')}</div>
+            <div class="meta">Ширина: ${escapeHtml(item.finishedWidth || '—')} · Основа: ${totalWarp} нитей</div>
+            <div class="card-actions" onclick="event.stopPropagation()">
+              <button data-action="open" data-id="${item.id}">Открыть</button>
+              <button data-action="edit" data-id="${item.id}">Изменить</button>
+              <button class="danger" data-action="delete" data-id="${item.id}">Удалить</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function renderDraftMatrix(container, grid, interactive = false, onToggle = null) {
+      const rows = grid.length || 1;
+      const cols = grid[0]?.length || 1;
+      const matrix = document.createElement('div');
+      matrix.className = 'draft-matrix';
+      matrix.style.gridTemplateColumns = `repeat(${cols}, 28px)`;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const val = grid[r]?.[c] ? 1 : 0;
+          const cell = document.createElement(interactive ? 'button' : 'div');
+          cell.className = 'draft-cell' + (val ? ' on' : '');
+          cell.textContent = val ? '1' : '';
+          if (interactive && onToggle) {
+            cell.type = 'button';
+            cell.onclick = () => onToggle(r, c);
+          }
+          matrix.appendChild(cell);
+        }
+      }
+      container.innerHTML = '';
+      container.appendChild(matrix);
+    }
+
+    function openView(id) {
+      const item = ribbons.find((r) => r.id === id);
+      if (!item) return;
+      viewingId = id;
+      document.getElementById('viewTitle').textContent = item.fullTitle || item.name;
+      const draft = normalizeDraft(item.cardboardDraft, item.cardboardDraft?.shafts || 7, item.cardboardDraft?.rows || 8);
+
+      const threadsRows = (item.threads || []).map((t) => `
+        <tr>
+          <td>${escapeHtml(t.kind)}</td>
+          <td>${escapeHtml(t.role)}</td>
+          <td>${escapeHtml(t.count)}</td>
+          <td>${escapeHtml(t.tex)}</td>
+          <td>${escapeHtml(t.warping)}</td>
+        </tr>
+      `).join('');
+
+      const body = document.getElementById('viewBody');
+      body.innerHTML = `
+        <div class="meta">
+          <strong>Бердо:</strong> ${escapeHtml(item.reed || '—')} ·
+          <strong>Суровая ширина:</strong> ${escapeHtml(item.rawWidth || '—')} ·
+          <strong>Готовая ширина:</strong> ${escapeHtml(item.finishedWidth || '—')}
+        </div>
+        <div>
+          <h3>Состав нитей</h3>
+          <table>
+            <thead><tr><th>Вид</th><th>Назначение</th><th>Кол-во / пл.</th><th>Линейная плотность</th><th>Снование</th></tr></thead>
+            <tbody>${threadsRows || '<tr><td colspan="5">Нет данных</td></tr>'}</tbody>
+          </table>
+        </div>
+        <div>
+          <h3>Схема картона (${draft.rows} × ${draft.shafts})</h3>
+          <div id="viewDraftContainer"></div>
+        </div>
+        <div>
+          <h3>Проборка галев</h3>
+          <p class="meta">${escapeHtml(item.threading?.description || 'Схема проборки галев из Excel-файла')}</p>
+          <p class="meta">${escapeHtml(item.threading?.developer || '')} ${escapeHtml(item.threading?.approver || '')}</p>
+        </div>
+      `;
+      renderDraftMatrix(document.getElementById('viewDraftContainer'), draft.grid, false);
+      document.getElementById('viewDialog').showModal();
+    }
+
+    function openEdit(id = null) {
+      editingId = id;
+      const item = id ? ribbons.find((r) => r.id === id) : null;
+      document.getElementById('editTitle').textContent = item ? `Редактирование: ${item.name}` : 'Новая карта ленты';
+      document.getElementById('fName').value = item?.name || '';
+      document.getElementById('fReed').value = item?.reed || '';
+      document.getElementById('fRawWidth').value = item?.rawWidth || '';
+      document.getElementById('fFinishedWidth').value = item?.finishedWidth || '';
+
+      const tbody = document.getElementById('editThreadsBody');
+      tbody.innerHTML = '';
+      (item?.threads || []).forEach((t) => addThreadRow(t));
+
+      const draft = normalizeDraft(item?.cardboardDraft, item?.cardboardDraft?.shafts || 7, item?.cardboardDraft?.rows || 8);
+      document.getElementById('fShafts').value = draft.shafts;
+      document.getElementById('fRows').value = draft.rows;
+      draftMatrix = draft.grid.map((row) => [...row]);
+      renderDraftMatrix(document.getElementById('editDraftContainer'), draftMatrix, true, (r, c) => {
+        draftMatrix[r][c] = draftMatrix[r][c] ? 0 : 1;
+        renderDraftMatrix(document.getElementById('editDraftContainer'), draftMatrix, true, arguments.callee);
+      });
+      document.getElementById('editDialog').showModal();
+    }
+
+    function addThreadRow(t = {}) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><input class="t-kind" value="${escapeHtml(t.kind || 'Основа')}" /></td>
+        <td><input class="t-role" value="${escapeHtml(t.role || 'Фон')}" /></td>
+        <td><input class="t-count" value="${escapeHtml(t.count ?? '')}" /></td>
+        <td><input class="t-tex" value="${escapeHtml(t.tex || '')}" /></td>
+        <td><input class="t-warp" value="${escapeHtml(t.warping || '')}" /></td>
+        <td><button type="button" class="danger" onclick="this.closest('tr').remove()">×</button></td>
+      `;
+      document.getElementById('editThreadsBody').appendChild(tr);
+    }
+
+    async function persistRibbon(item) {
+      const idx = ribbons.findIndex((r) => r.id === item.id);
+      if (idx >= 0) ribbons[idx] = item; else ribbons.push(item);
+      saveLocal();
+      renderCards();
+
+      if (storageModeEl.value === 'cloud' && db) {
+        try {
+          await setDoc(doc(db, 'ribbons', item.id), item);
+          showToast('Сохранено в Firestore и локально');
+        } catch (err) {
+          showToast('Сохранено локально (ошибка облака)');
+        }
+      } else {
+        showToast('Сохранено локально');
+      }
+    }
+
+    async function removeRibbon(id) {
+      ribbons = ribbons.filter((r) => r.id !== id);
+      saveLocal();
+      renderCards();
+      if (storageModeEl.value === 'cloud' && db) {
+        try {
+          await deleteDoc(doc(db, 'ribbons', id));
+        } catch (_) {}
+      }
+      showToast('Карта удалена');
+    }
+
+    function setupCloudSync(enable) {
+      if (unsubscribeCloud) {
+        unsubscribeCloud();
+        unsubscribeCloud = null;
+      }
+      if (!enable) {
+        syncBadge.textContent = 'Локально / Оффлайн';
+        syncBadge.classList.remove('ok');
+        return;
+      }
+      try {
+        if (!db) {
+          const app = initializeApp(firebaseConfig);
+          db = getFirestore(app);
+        }
+        const colRef = collection(db, 'ribbons');
+        unsubscribeCloud = onSnapshot(colRef, (snap) => {
+          if (!snap.empty) {
+            ribbons = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            saveLocal();
+            renderCards();
+          }
+          syncBadge.textContent = 'Firestore онлайн';
+          syncBadge.classList.add('ok');
+        }, () => {
+          syncBadge.textContent = 'Фолбэк localStorage';
+          syncBadge.classList.remove('ok');
+        });
+      } catch (_) {
+        syncBadge.textContent = 'Фолбэк localStorage';
+        syncBadge.classList.remove('ok');
+      }
+    }
+
+    // Event bindings
+    cardsGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (btn) {
+        const { action, id } = btn.dataset;
+        if (action === 'open') openView(id);
+        if (action === 'edit') openEdit(id);
+        if (action === 'delete') removeRibbon(id);
+        return;
+      }
+      const card = e.target.closest('.card[data-id]');
+      if (card) openView(card.dataset.id);
+    });
+
+    searchInput.addEventListener('input', renderCards);
+    document.getElementById('newBtn').addEventListener('click', () => openEdit(null));
+    document.getElementById('closeViewBtn').addEventListener('click', () => document.getElementById('viewDialog').close());
+    document.getElementById('closeEditBtn').addEventListener('click', () => document.getElementById('editDialog').close());
+    document.getElementById('editFromViewBtn').addEventListener('click', () => {
+      document.getElementById('viewDialog').close();
+      openEdit(viewingId);
+    });
+    document.getElementById('addThreadRowBtn').addEventListener('click', () => addThreadRow());
+
+    document.getElementById('applyDraftSizeBtn').addEventListener('click', () => {
+      const shafts = Math.max(1, Math.min(16, Number(document.getElementById('fShafts').value) || 7));
+      const rows = Math.max(1, Math.min(16, Number(document.getElementById('fRows').value) || 8));
+      draftMatrix = normalizeDraft({ grid: draftMatrix }, shafts, rows).grid;
+      renderDraftMatrix(document.getElementById('editDraftContainer'), draftMatrix, true, (r, c) => {
+        draftMatrix[r][c] = draftMatrix[r][c] ? 0 : 1;
+        renderDraftMatrix(document.getElementById('editDraftContainer'), draftMatrix, true, arguments.callee);
+      });
+    });
+
+    document.getElementById('saveCardBtn').addEventListener('click', async () => {
+      const name = document.getElementById('fName').value.trim();
+      if (!name) return showToast('Укажите название ленты');
+      const threads = [...document.querySelectorAll('#editThreadsBody tr')].map((tr) => ({
+        kind: tr.querySelector('.t-kind').value.trim(),
+        role: tr.querySelector('.t-role').value.trim(),
+        count: tr.querySelector('.t-count').value.trim(),
+        tex: tr.querySelector('.t-tex').value.trim(),
+        warping: tr.querySelector('.t-warp').value.trim()
+      }));
+      const shafts = Number(document.getElementById('fShafts').value) || draftMatrix[0]?.length || 7;
+      const rows = Number(document.getElementById('fRows').value) || draftMatrix.length || 8;
+      const id = editingId || name.toLowerCase().replace(/[^a-zа-яё0-9]+/gi, '-');
+      const prev = ribbons.find((r) => r.id === id) || {};
+      const item = {
+        ...prev,
+        id,
+        name,
+        fullTitle: `Лента х/б ${name}`,
+        reed: document.getElementById('fReed').value.trim(),
+        rawWidth: document.getElementById('fRawWidth').value.trim(),
+        finishedWidth: document.getElementById('fFinishedWidth').value.trim(),
+        threads,
+        cardboardDraft: { rows, shafts, grid: draftMatrix }
+      };
+      await persistRibbon(item);
+      document.getElementById('editDialog').close();
+    });
+
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(ribbons, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ribbons-export.json';
+      a.click();
+    });
+
+    document.getElementById('importJsonBtn').addEventListener('click', () => document.getElementById('importFileInput').click());
+    document.getElementById('importFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (!Array.isArray(parsed)) throw new Error('Invalid format');
+        ribbons = parsed;
+        saveLocal();
+        renderCards();
+        showToast(`Импортировано карт: ${ribbons.length}`);
+      } catch (_) {
+        showToast('Ошибка импорта JSON');
+      }
+      e.target.value = '';
+    });
+
+    storageModeEl.addEventListener('change', () => {
+      localStorage.setItem(MODE_KEY, storageModeEl.value);
+      setupCloudSync(storageModeEl.value === 'cloud');
+    });
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('installBtn').hidden = false;
+    });
+
+    document.getElementById('installBtn').addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('installBtn').hidden = true;
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    // Boot
+    const savedMode = localStorage.getItem(MODE_KEY) || 'local';
+    storageModeEl.value = savedMode;
+
+    const localRaw = localStorage.getItem(STORAGE_KEY);
+    if (localRaw) {
+      try { ribbons = JSON.parse(localRaw); } catch (_) { ribbons = []; }
+    }
+    if (!ribbons.length) {
+      ribbons = await loadSeedData();
+      saveLocal();
+    }
+    renderCards();
+    setupCloudSync(savedMode === 'cloud');
+  </script>
+</body>
+</html>
