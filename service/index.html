@@ -4611,8 +4611,14 @@
     updateVkButton(document.getElementById("vkLinkBtn"), client.vk || "");
     cardCommentView.textContent = client.comment || "Нет комментария";
     cardPlateInput.value = client.plate;
-    syncLivePlatePreview(cardPlateInput, document.getElementById("cardPlateLivePreview"));
-    if (cardPlateKeypad) { cardPlateKeypad.render(); cardPlateKeypad.hide(); }
+    var cardPlateLivePreview = document.getElementById("cardPlateLivePreview");
+    if (cardPlateLivePreview && typeof syncLivePlatePreview === "function") {
+      syncLivePlatePreview(cardPlateInput, cardPlateLivePreview);
+    }
+    if (typeof cardPlateKeypad !== "undefined" && cardPlateKeypad) {
+      cardPlateKeypad.render();
+      cardPlateKeypad.hide();
+    }
     cardOwnerInput.value = client.owner;
     cardPhoneInput.value = normalizePhoneDigits(client.phone);
     if (cardVkInput) cardVkInput.value = client.vk || "";
