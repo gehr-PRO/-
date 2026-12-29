@@ -304,6 +304,15 @@
                 <button type="button" data-filter="reed60" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">Бердо № 60</button>
                 <button type="button" data-filter="approved" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">Утверждённые</button>
             </div>
+            <div class="flex items-center gap-1.5 ml-auto">
+                    <label for="sort-select" class="text-xs font-medium text-slate-500 whitespace-nowrap">Сортировка:</label>
+                    <select id="sort-select" class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 outline-none focus:border-slate-900">
+                        <option value="name-asc" selected>Название (А–Я)</option>
+                        <option value="name-desc">Название (Я–А)</option>
+                        <option value="width-asc">Ширина (по возрастанию)</option>
+                        <option value="width-desc">Ширина (по убыванию)</option>
+                    </select>
+                </div>
             <span id="results-count" class="text-xs font-medium text-slate-600 bg-slate-200/80 px-3 py-1 rounded-full self-start sm:self-auto">
                 Найдено: 0
             </span>
@@ -2370,6 +2379,44 @@
             if (activeFilter === 'approved') return Boolean(String(ribbon.approvedBy || '').trim());
             return true;
         }
+
+        let activeSort = 'name-asc';
+        function getRibbonSortName(ribbon) {
+            return String((ribbon && (ribbon.fullName || ribbon.id)) || '').trim();
+        }
+        function getRibbonWidthValue(ribbon) {
+            const raw = String((ribbon && (ribbon.finishedWidth || ribbon.rawWidth)) || '').trim();
+            if (!raw) return Number.POSITIVE_INFINITY;
+            const match = raw.match(/\d+(?:[.,]\d+)?/);
+            if (!match) return Number.POSITIVE_INFINITY;
+            const num = parseFloat(match[0].replace(',', '.'));
+            return Number.isFinite(num) ? num : Number.POSITIVE_INFINITY;
+        }
+        function sortRibbonEntries(entries) {
+            return entries.slice().sort((a, b) => {
+                if (activeSort === 'width-asc' || activeSort === 'width-desc') {
+                    const dir = activeSort === 'width-desc' ? -1 : 1;
+                    const wA = getRibbonWidthValue(a.item);
+                    const wB = getRibbonWidthValue(b.item);
+                    const finA = Number.isFinite(wA);
+                    const finB = Number.isFinite(wB);
+                    if (finA && finB && wA !== wB) return (wA - wB) * dir;
+                    if (finA !== finB) return finA ? -1 : 1;
+                } else {
+                    const dir = activeSort === 'name-desc' ? -1 : 1;
+                    const nameA = getRibbonSortName(a.item);
+                    const nameB = getRibbonSortName(b.item);
+                    const cmp = nameA.localeCompare(nameB, 'ru', { sensitivity: 'base', numeric: true });
+                    if (cmp !== 0) return cmp * dir;
+                }
+                const nameA = getRibbonSortName(a.item);
+                const nameB = getRibbonSortName(b.item);
+                const cmpFallback = nameA.localeCompare(nameB, 'ru', { sensitivity: 'base', numeric: true });
+                if (cmpFallback !== 0) return cmpFallback;
+                return String(a.item.id || '').localeCompare(String(b.item.id || ''), 'ru', { sensitivity: 'base', numeric: true });
+            });
+        }
+
         const _baseHandleSearch = handleSearch;
         handleSearch = function() {
             const query = searchInput.value.trim().toLowerCase();
@@ -2392,8 +2439,12 @@
                         threadsText.includes(query)
                     );
                 });
-            renderCards(filtered);
+            renderCards(sortRibbonEntries(filtered));
         };
+        document.getElementById('sort-select')?.addEventListener('change', (e) => {
+            activeSort = e.target.value || 'name-asc';
+            handleSearch();
+        });
         document.querySelectorAll('.filter-chip').forEach(chip => {
             chip.addEventListener('click', () => {
                 activeFilter = chip.dataset.filter || 'all';
