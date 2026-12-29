@@ -1054,24 +1054,35 @@
             return deepClone(defaultRibbonsData);
         }
 
-        function saveRibbons(changedRibbon = null, deletedId = null) {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(ribbonsData));
-            } catch (e) {
-                console.warn('Не удалось сохранить в localStorage:', e);
+        function saveRibbons(changedRibbon = null, deletedId = null, previousId = null) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ribbonsData)); } catch (_) {}
+            if (changedRibbon) {
+                saveHistorySnapshot(changedRibbon, currentUser ? (currentUser.email || currentUser.uid) : 'local');
             }
-            if (window.firebaseSync && currentUser) {
-                if (deletedId) {
-                    window.firebaseSync.deleteCard(deletedId).catch(err => {
-                        console.warn('Firestore delete error:', err);
-                        showToast('Ошибка удаления в Firestore', 'error');
-                    });
-                } else if (changedRibbon) {
-                    window.firebaseSync.saveCard(changedRibbon).catch(err => {
-                        console.warn('Firestore save error:', err);
-                        showToast('Сохранено локально, ошибка облака', 'error');
-                    });
+            if (!window.firebaseSync || !currentUser) return;
+
+            if (deletedId) {
+                if (!navigator.onLine) { enqueueSyncOp({ type: 'delete', id: deletedId }); return; }
+                window.firebaseSync.deleteCard(deletedId).catch((err) => {
+                    console.warn('Firestore delete error:', err);
+                    enqueueSyncOp({ type: 'delete', id: deletedId });
+                    showToast('Нет сети или нет прав: удаление поставлено в очередь', 'error');
+                });
+            } else if (changedRibbon) {
+                if (!navigator.onLine) {
+                    enqueueSyncOp({ type: 'save', card: changedRibbon, previousId });
+                    return;
                 }
+                const afterSave = () => {
+                    if (previousId && previousId !== changedRibbon.id) {
+                        window.firebaseSync.deleteCard(previousId).catch(() => {});
+                    }
+                };
+                window.firebaseSync.saveCard(changedRibbon).then(afterSave).catch((err) => {
+                    console.warn('Firestore save error:', err);
+                    enqueueSyncOp({ type: 'save', card: changedRibbon, previousId });
+                    showToast('Ошибка сохранения в Firestore (проверьте роль/правила)', 'error');
+                });
             }
         }
 
@@ -1815,15 +1826,17 @@
             editorState.approvedBy = fApprovedBy.value.trim();
             editorState.draft.note = fDraftNote.value.trim();
 
+            let previousId = null;
             if (editingIndex === null) {
                 ribbonsData.push(editorState);
                 showToast(`Карта «${editorState.id}» создана`);
             } else {
+                previousId = ribbonsData[editingIndex] ? ribbonsData[editingIndex].id : null;
                 ribbonsData[editingIndex] = editorState;
                 showToast(`Карта «${editorState.id}» сохранена`);
             }
 
-            saveRibbons(editorState, null);
+            saveRibbons(editorState, null, previousId);
             closeEditor();
             handleSearch();
         }
@@ -2090,7 +2103,12 @@
             for (const op of q) {
                 try {
                     if (op.type === 'delete') await window.firebaseSync.deleteCard(op.id);
-                    else if (op.type === 'save' && op.card) await window.firebaseSync.saveCard(op.card);
+                    else if (op.type === 'save' && op.card) {
+                        await window.firebaseSync.saveCard(op.card);
+                        if (op.previousId && op.previousId !== op.card.id) {
+                            await window.firebaseSync.deleteCard(op.previousId).catch(() => {});
+                        }
+                    }
                 } catch (_) {
                     remaining.push(op);
                 }
@@ -2103,26 +2121,6 @@
             showToast('Сеть восстановлена, синхронизация...');
             flushSyncQueue();
         });
-
-        saveRibbons = function(changedRibbon = null, deletedId = null) {
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ribbonsData)); } catch (_) {}
-            if (changedRibbon) saveHistorySnapshot(changedRibbon, currentUser ? (currentUser.email || currentUser.uid) : 'local');
-            if (!currentUser || !window.firebaseSync) return;
-
-            if (deletedId) {
-                if (!navigator.onLine) { enqueueSyncOp({ type: 'delete', id: deletedId }); return; }
-                window.firebaseSync.deleteCard(deletedId).catch(() => {
-                    enqueueSyncOp({ type: 'delete', id: deletedId });
-                    showToast('Нет сети: удаление поставлено в очередь', 'error');
-                });
-            } else if (changedRibbon) {
-                if (!navigator.onLine) { enqueueSyncOp({ type: 'save', card: changedRibbon }); return; }
-                window.firebaseSync.saveCard(changedRibbon).catch(() => {
-                    enqueueSyncOp({ type: 'save', card: changedRibbon });
-                    showToast('Нет сети: сохранение поставлено в очередь', 'error');
-                });
-            }
-        };
 
         document.addEventListener('mouseup', () => { isPaintingCard = false; isPaintingDraft = false; });
         document.addEventListener('touchend', () => { isPaintingCard = false; isPaintingDraft = false; });
@@ -2572,11 +2570,11 @@
             async saveCard(card) {
                 if (!auth.currentUser) return;
                 const id = docIdForCard(card);
-                const ref = doc(cardsCollectionRef(auth.currentUser), id);
+                const ref = doc(cardsCollectionRef(), id);
                 const payload = serializeCardForFirestore(card);
                 const ts = Date.now();
                 await setDoc(ref, { ...payload, updatedAt: ts }, { merge: true });
-                await setDoc(doc(db, 'ribbons', id, 'history', String(ts)), {
+                await setDoc(doc(cardsCollectionRef(), id, 'history', String(ts)), {
                     ...payload,
                     ts,
                     actor: auth.currentUser.email || auth.currentUser.uid
@@ -2584,7 +2582,7 @@
             },
             async deleteCard(cardId) {
                 if (!auth.currentUser) return;
-                const ref = doc(cardsCollectionRef(auth.currentUser), docIdForCard({ id: cardId }));
+                const ref = doc(cardsCollectionRef(), docIdForCard({ id: cardId }));
                 await deleteDoc(ref);
             },
             async syncAll(cards) {
