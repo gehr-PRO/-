@@ -2254,9 +2254,9 @@
             return encodeURIComponent(String(card.id || 'card').trim());
         }
 
-        function cardsCollectionRef(user) {
-            return collection(db, 'users', user.uid, 'ribbons');
-        }
+        function cardsCollectionRef() {
+  return collection(db, 'ribbons');
+}
 
         function serializeCardForFirestore(card) {
             const copy = JSON.parse(JSON.stringify(card || {}));
