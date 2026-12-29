@@ -2104,7 +2104,6 @@
             flushSyncQueue();
         });
 
-        const origSaveRibbons = saveRibbons;
         saveRibbons = function(changedRibbon = null, deletedId = null) {
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ribbonsData)); } catch (_) {}
             if (changedRibbon) saveHistorySnapshot(changedRibbon, currentUser ? (currentUser.email || currentUser.uid) : 'local');
@@ -2320,63 +2319,19 @@
         window.setCloudRole = function(role) {
             if (role === 'viewer' || role === 'master' || role === 'admin') {
                 currentRole = role;
-                // 3 print checkboxes: Показатели, Картон, Проборка
-                function applyPrintSelection() {
-            const showSpecs = document.getElementById('print-opt-specs')?.checked ?? true;
-            const showCard = document.getElementById('print-opt-card')?.checked ?? true;
-            const showDraft = document.getElementById('print-opt-draft')?.checked ?? true;
-
-            const specsSec = document.getElementById('modal-specs-section');
-            const cardTab = document.getElementById('tab-card');
-            const draftTab = document.getElementById('tab-draft');
-            const nav = modalEl.querySelector('nav[aria-label="Вкладки карты"]')?.parentElement;
-
-            specsSec?.classList.toggle('hidden', !showSpecs);
-            cardTab?.classList.toggle('hidden', !showCard);
-            draftTab?.classList.toggle('hidden', !showDraft);
-            nav?.classList.add('hidden');
-        }
-
-        function restoreAfterPrint() {
-            const specsSec = document.getElementById('modal-specs-section');
-            const nav = modalEl.querySelector('nav[aria-label="Вкладки карты"]')?.parentElement;
-            specsSec?.classList.remove('hidden');
-            nav?.classList.remove('hidden');
-            const activeBtn = document.querySelector('.tab-btn.border-slate-900');
-            switchTab(activeBtn ? activeBtn.dataset.tab : 'threads');
-        }
-
-        window.addEventListener('beforeprint', applyPrintSelection);
-        window.addEventListener('afterprint', () => setTimeout(restoreAfterPrint, 100));
-
-        printBtn.onclick = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            applyPrintSelection();
-            window.print();
-            setTimeout(restoreAfterPrint, 600);
-        };
-
-        document.querySelectorAll('.filter-chip').forEach(chip => {
-            chip.onclick = () => {
-                activeFilter = chip.dataset.filter || 'all';
-                document.querySelectorAll('.filter-chip').forEach(c => {
-                    const active = c === chip;
-                    c.className = active
-                        ? 'filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 text-white'
-                        : 'filter-chip px-2.5 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100';
-                });
-                handleSearch();
-            };
-        });
-
-        applyRolePermissions();
+                applyRolePermissions();
             }
         };
 
         const baseApplyCloudCards = window.applyCloudCards;
         window.applyCloudCards = function(cloudCards, user, cloudRole) {
+            currentUser = user || null;
             currentRole = cloudRole || getUserRole(user);
+            if (Array.isArray(cloudCards) && cloudCards.length > 0) {
+                ribbonsData = cloudCards;
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ribbonsData)); } catch (_) {}
+                handleSearch();
+            }
             if (typeof baseApplyCloudCards === 'function') {
                 baseApplyCloudCards(cloudCards, user, currentRole);
             }
