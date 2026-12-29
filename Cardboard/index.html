@@ -1439,7 +1439,20 @@
             fApprovedBy.value = editorState.approvedBy || '';
             fDraftNote.value = (editorState.draft && editorState.draft.note) || '';
 
-            // Размеры матриц
+            // Размеры матриц (защита от повреждённых/пустых карт)
+            if (!editorState.card || !Array.isArray(editorState.card.rows) || editorState.card.rows.length === 0) {
+                editorState.card = { rows: [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]] };
+            }
+            if (!editorState.draft || !Array.isArray(editorState.draft.harnesses)) {
+                editorState.draft = {
+                    note: "",
+                    sideLabels: null,
+                    harnesses: [4, 3, 2, 1],
+                    top: Array(12).fill(1),
+                    cells: { 4: {}, 3: {}, 2: {}, 1: {} },
+                    zones: [{ label: "Основной раппорт", span: 12, highlight: true }]
+                };
+            }
             cardRowsInput.value = editorState.card.rows.length;
             cardColsInput.value = editorState.card.rows[0] ? editorState.card.rows[0].length : 4;
             draftHarnessesInput.value = editorState.draft.harnesses.length;
@@ -2161,9 +2174,16 @@
         });
         document.getElementById('close-history-btn')?.addEventListener('click', () => historyModal.classList.add('hidden'));
 
+        window.setCloudRole = function(role) {
+            if (role === 'viewer' || role === 'master' || role === 'admin') {
+                currentRole = role;
+                applyRolePermissions();
+            }
+        };
+
         const origApplyCloudCards = window.applyCloudCards;
-        window.applyCloudCards = function(cloudCards, user) {
-            currentRole = getUserRole(user);
+        window.applyCloudCards = function(cloudCards, user, cloudRole) {
+            currentRole = cloudRole || getUserRole(user);
             origApplyCloudCards(cloudCards, user);
             applyRolePermissions();
             saveQueue(loadQueue());
@@ -2225,6 +2245,7 @@
             getFirestore,
             collection,
             doc,
+            getDoc,
             setDoc,
             deleteDoc,
             onSnapshot,
@@ -2255,8 +2276,20 @@
         }
 
         function cardsCollectionRef() {
-  return collection(db, 'ribbons');
-}
+            return collection(db, 'ribbons');
+        }
+
+        async function loadUserRoleFromFirestore(uid) {
+            try {
+                const snap = await getDoc(doc(db, 'users', uid, 'profile', 'meta'));
+                if (snap.exists() && snap.data() && snap.data().role) {
+                    return snap.data().role;
+                }
+            } catch (err) {
+                console.warn('Role read error:', err);
+            }
+            return 'viewer';
+        }
 
         function serializeCardForFirestore(card) {
             const copy = JSON.parse(JSON.stringify(card || {}));
@@ -2373,9 +2406,12 @@
                 return;
             }
             try {
-                const colRef = cardsCollectionRef(user);
+                const role = await loadUserRoleFromFirestore(user.uid);
+                if (window.setCloudRole) window.setCloudRole(role);
+
+                const colRef = cardsCollectionRef();
                 const snap = await getDocs(colRef);
-                if (snap.empty) {
+                if (snap.empty && (role === 'master' || role === 'admin')) {
                     const localCards = JSON.parse(localStorage.getItem('ribbon_tech_cards_v2') || '[]');
                     if (Array.isArray(localCards) && localCards.length > 0) {
                         await window.firebaseSync.syncAll(localCards);
@@ -2383,14 +2419,14 @@
                 }
                 unsubCards = onSnapshot(colRef, (snapshot) => {
                     const cards = snapshot.docs.map(d => hydrateCardFromFirestore(d.data()));
-                    window.applyCloudCards(cards, user);
+                    window.applyCloudCards(cards, user, role);
                 }, (err) => {
                     console.warn('Firestore snapshot error:', err);
-                    window.applyCloudCards(null, user);
+                    window.applyCloudCards(null, user, role);
                 });
             } catch (err) {
                 console.warn('Firestore init error:', err);
-                window.applyCloudCards(null, user);
+                window.applyCloudCards(null, user, 'viewer');
             }
         });
 

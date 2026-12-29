@@ -1,25 +1,35 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isSignedIn() { return request.auth != null; }
-    function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
     function userRole() {
-      return isSignedIn()
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)/profile/meta)
         ? get(/databases/$(database)/documents/users/$(request.auth.uid)/profile/meta).data.role
         : 'viewer';
     }
-    function canEdit(uid) {
-      return isOwner(uid) || (isSignedIn() && userRole() in ['master', 'admin']);
+
+    function isStaff() {
+      return isSignedIn() && userRole() in ['master', 'admin'];
     }
 
+    // Профиль и роль пользователя (каждый читает только свой)
     match /users/{uid}/profile/{docId} {
       allow read: if isOwner(uid);
       allow write: if false;
     }
 
-    match /users/{uid}/ribbons/{ribbonId} {
+    // Единая общая ветка карт цеха
+    match /ribbons/{ribbonId} {
       allow read: if isSignedIn();
-      allow create, update, delete: if canEdit(uid);
+      allow create, update, delete: if isStaff();
     }
   }
 }
