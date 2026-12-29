@@ -104,9 +104,19 @@
                 print-color-adjust: exact !important;
             }
         }
+    
+        .schema-zoom-wrap { transform-origin: top left; transition: transform 0.15s ease; }
+        .paint-active td { cursor: crosshair !important; }
+
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans antialiased">
+
+    <div id="sw-update-banner" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[70] bg-slate-900 text-white border border-slate-700 shadow-xl rounded-2xl px-4 py-2.5 flex items-center gap-3 text-xs sm:text-sm no-print">
+        <span>Доступна новая версия приложения</span>
+        <button id="sw-reload-btn" type="button" class="px-3 py-1 rounded-lg bg-blue-500 hover:bg-blue-400 text-slate-950 font-semibold">Обновить</button>
+    </div>
+
     <!-- Шапка сайта -->
     <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
@@ -155,7 +165,7 @@
                     <div id="auth-controls" class="flex items-center gap-1.5 shrink-0">
                         <span id="auth-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
                             <span id="auth-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-                            <span id="auth-user-label">Гость</span>
+                            <span id="auth-user-label">Гость</span> <span id="auth-role-badge" class="ml-1 px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px] font-bold uppercase">viewer</span>
                         </span>
                         <button
                             id="auth-open-btn"
@@ -202,7 +212,15 @@
                             <span class="hidden sm:inline">Экспорт JSON</span>
                         </button>
                         <button
-                            id="import-json-btn"
+                            id="export-csv-btn"
+                            type="button"
+                            class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
+                            title="Выгрузить сводку и нити в CSV (открывается в Excel)"
+                        >
+                            <span class="hidden sm:inline">CSV/Excel</span>
+                        </button>
+                        <button
+                            id="import-json-btn" 
                             type="button"
                             class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
                             title="Загрузить базу карт из JSON-файла"
@@ -248,7 +266,7 @@
     <!-- Футер -->
     <footer class="bg-white border-t border-slate-200 mt-auto py-5 no-print">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
-            <span>Технологические карты лент • <span id="sync-status-text">Локальный режим</span></span>
+            <span>Технологические карты лент • <span id="sync-status-text">Локальный режим</span> • <span id="queue-status-text">Очередь: 0</span></span>
             <span>Цех ХБЛ • Актуальная база</span>
         </div>
     </footer>
@@ -280,7 +298,15 @@
                 <!-- Кнопки действий -->
                 <div class="flex items-center gap-2 flex-wrap no-print shrink-0">
                     <button
-                        id="edit-btn"
+                        id="history-btn"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 text-xs sm:text-sm font-medium transition-colors"
+                        title="История версий карты"
+                    >
+                        <span>История</span>
+                    </button>
+                    <button
+                        id="edit-btn" 
                         type="button"
                         class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 text-xs sm:text-sm font-medium transition-colors"
                         title="Редактировать карту"
@@ -431,6 +457,15 @@
                         </div>
 
                         <!-- Матрица проборки -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div id="thread-audit-badge" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-medium text-slate-700"></div>
+                            <div class="flex items-center gap-1">
+                                <span class="text-slate-500 mr-1">Масштаб:</span>
+                                <button type="button" data-zoom="0.75" class="zoom-btn px-2 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-100">75%</button>
+                                <button type="button" data-zoom="1" class="zoom-btn px-2 py-0.5 rounded border border-slate-900 bg-slate-900 text-white">100%</button>
+                                <button type="button" data-zoom="1.25" class="zoom-btn px-2 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-100">125%</button>
+                            </div>
+                        </div>
                         <div id="modal-draft-matrix" class="schema-scroll overflow-x-auto pb-2"></div>
 
                         <!-- Подписи разработчика и утвердившего -->
@@ -438,6 +473,20 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+
+    
+    <div id="history-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs no-print">
+        <div class="modal-animate w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">История версий карты</h3>
+                    <p class="text-xs text-slate-500">Локальные снимки и ревизии для быстрого отката</p>
+                </div>
+                <button id="close-history-btn" type="button" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500">✕</button>
+            </div>
+            <div id="history-list" class="p-5 overflow-y-auto space-y-2.5 text-sm"></div>
         </div>
     </div>
 
@@ -529,8 +578,16 @@
                 <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                         <h3 class="text-sm font-bold text-slate-900">2. Состав нитей</h3>
-                        <button
-                            id="add-thread-row-btn"
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <select id="template-select" class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-700">
+                                <option value="">Шаблон карты...</option>
+                                <option value="lrl25">ЛРЛ-25 (7 ремиз, бердо №40)</option>
+                                <option value="lrto20">ЛРТо-20 (8 ремиз, бердо №60)</option>
+                                <option value="blank4">Пустой 4 ремизы</option>
+                            </select>
+                            <button id="apply-template-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-semibold text-slate-800">Применить</button>
+                            <button
+                                id="add-thread-row-btn" 
                             type="button"
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-xs font-semibold text-slate-800 transition-colors"
                         >
@@ -602,6 +659,12 @@
                             </button>
                             <button id="draft-del-col-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-semibold">
                                 − столбец
+                            </button>
+                            <button id="draft-dup-zone-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-semibold">
+                                ×2 раппорт
+                            </button>
+                            <button id="draft-mirror-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-semibold">
+                                Зеркало
                             </button>
                         </div>
                     </div>
@@ -1804,6 +1867,312 @@
 
         // Первичная отрисовка
         handleSearch();
+
+        const HISTORY_KEY = 'ribbon_tech_cards_history_v1';
+        const QUEUE_KEY = 'ribbon_tech_cards_queue_v1';
+        const ROLES_KEY = 'ribbon_tech_cards_roles_v1';
+
+        let isPaintingCard = false;
+        let isPaintingDraft = false;
+        let currentRole = 'viewer';
+        let currentZoom = 1;
+
+        function loadRolesMap() {
+            try { return JSON.parse(localStorage.getItem(ROLES_KEY) || '{}'); } catch (_) { return {}; }
+        }
+        function getUserRole(user) {
+            if (!user) return 'viewer';
+            const map = loadRolesMap();
+            const email = (user.email || '').toLowerCase();
+            if (map[user.uid]) return map[user.uid];
+            if (map[email]) return map[email];
+            return 'master';
+        }
+        function canEditCards() {
+            return currentRole === 'master' || currentRole === 'admin';
+        }
+        function applyRolePermissions() {
+            const roleBadge = document.getElementById('auth-role-badge');
+            const labelMap = { viewer: 'только чтение', master: 'мастер/технолог', admin: 'админ' };
+            if (roleBadge) roleBadge.textContent = labelMap[currentRole] || currentRole;
+
+            const editable = canEditCards();
+            [createCardBtn, editBtn, duplicateBtn, deleteBtn, importJsonBtn].forEach(btn => {
+                if (!btn) return;
+                btn.disabled = !editable;
+                btn.classList.toggle('opacity-50', !editable);
+                btn.classList.toggle('cursor-not-allowed', !editable);
+                btn.title = editable ? btn.title : 'Недостаточно прав (режим только чтение)';
+            });
+        }
+
+        function loadHistoryMap() {
+            try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '{}'); } catch (_) { return {}; }
+        }
+        function saveHistorySnapshot(ribbon, actor = 'local') {
+            if (!ribbon || !ribbon.id) return;
+            const map = loadHistoryMap();
+            const key = String(ribbon.id);
+            map[key] = map[key] || [];
+            map[key].unshift({ ts: Date.now(), actor, snapshot: deepClone(ribbon) });
+            map[key] = map[key].slice(0, 15);
+            try { localStorage.setItem(HISTORY_KEY, JSON.stringify(map)); } catch (_) {}
+        }
+
+        function loadQueue() {
+            try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch (_) { return []; }
+        }
+        function saveQueue(q) {
+            try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (_) {}
+            const el = document.getElementById('queue-status-text');
+            if (el) el.textContent = `Очередь: ${q.length}`;
+        }
+        function enqueueSyncOp(op) {
+            const q = loadQueue();
+            q.push({ ...op, ts: Date.now() });
+            saveQueue(q);
+        }
+
+        async function flushSyncQueue() {
+            if (!navigator.onLine || !currentUser || !window.firebaseSync) return;
+            const q = loadQueue();
+            if (!q.length) return;
+            const remaining = [];
+            for (const op of q) {
+                try {
+                    if (op.type === 'delete') await window.firebaseSync.deleteCard(op.id);
+                    else if (op.type === 'save' && op.card) await window.firebaseSync.saveCard(op.card);
+                } catch (_) {
+                    remaining.push(op);
+                }
+            }
+            saveQueue(remaining);
+            if (remaining.length === 0) showToast('Оффлайн-очередь синхронизирована');
+        }
+
+        window.addEventListener('online', () => {
+            showToast('Сеть восстановлена, синхронизация...');
+            flushSyncQueue();
+        });
+
+        const origSaveRibbons = saveRibbons;
+        saveRibbons = function(changedRibbon = null, deletedId = null) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ribbonsData)); } catch (_) {}
+            if (changedRibbon) saveHistorySnapshot(changedRibbon, currentUser ? (currentUser.email || currentUser.uid) : 'local');
+            if (!currentUser || !window.firebaseSync) return;
+
+            if (deletedId) {
+                if (!navigator.onLine) { enqueueSyncOp({ type: 'delete', id: deletedId }); return; }
+                window.firebaseSync.deleteCard(deletedId).catch(() => {
+                    enqueueSyncOp({ type: 'delete', id: deletedId });
+                    showToast('Нет сети: удаление поставлено в очередь', 'error');
+                });
+            } else if (changedRibbon) {
+                if (!navigator.onLine) { enqueueSyncOp({ type: 'save', card: changedRibbon }); return; }
+                window.firebaseSync.saveCard(changedRibbon).catch(() => {
+                    enqueueSyncOp({ type: 'save', card: changedRibbon });
+                    showToast('Нет сети: сохранение поставлено в очередь', 'error');
+                });
+            }
+        };
+
+        document.addEventListener('mouseup', () => { isPaintingCard = false; isPaintingDraft = false; });
+        document.addEventListener('touchend', () => { isPaintingCard = false; isPaintingDraft = false; });
+
+        const origRenderEditorCardMatrix = renderEditorCardMatrix;
+        renderEditorCardMatrix = function() {
+            origRenderEditorCardMatrix();
+            const tds = editorCardMatrix.querySelectorAll('tbody tr:not(:last-child) td:not(:first-child)');
+            tds.forEach((td, i) => {
+                const cols = editorState.card.rows[0].length;
+                const rIdx = Math.floor(i / cols);
+                const cIdx = i % cols;
+                td.onmousedown = (e) => { e.preventDefault(); isPaintingCard = true; editorState.card.rows[rIdx][cIdx] = editorState.card.rows[rIdx][cIdx] === 1 ? 0 : 1; renderEditorCardMatrix(); };
+                td.onmouseenter = () => { if (isPaintingCard) { editorState.card.rows[rIdx][cIdx] = activeBrush === '' ? 0 : 1; renderEditorCardMatrix(); } };
+            });
+        };
+
+        const origRenderEditorDraftMatrix = renderEditorDraftMatrix;
+        renderEditorDraftMatrix = function() {
+            origRenderEditorDraftMatrix();
+            const draft = editorState.draft;
+            const rows = editorDraftMatrix.querySelectorAll('tbody tr');
+            rows.forEach((tr, rIdx) => {
+                const h = draft.harnesses[rIdx];
+                const cells = tr.querySelectorAll('td:not(:first-child)');
+                cells.forEach((td, cIdx) => {
+                    td.onmousedown = (e) => {
+                        e.preventDefault();
+                        isPaintingDraft = true;
+                        if (!draft.cells[h]) draft.cells[h] = {};
+                        if (activeBrush === '') delete draft.cells[h][cIdx];
+                        else draft.cells[h][cIdx] = activeBrush;
+                        renderEditorDraftMatrix();
+                    };
+                    td.onmouseenter = () => {
+                        if (!isPaintingDraft) return;
+                        if (!draft.cells[h]) draft.cells[h] = {};
+                        if (activeBrush === '') delete draft.cells[h][cIdx];
+                        else draft.cells[h][cIdx] = activeBrush;
+                        renderEditorDraftMatrix();
+                    };
+                });
+            });
+        };
+
+        const origOpenModal = openModal;
+        openModal = function(index) {
+            origOpenModal(index);
+            const ribbon = ribbonsData[index];
+            const warpSum = (ribbon.threads || [])
+                .filter(t => (t.type || '').toLowerCase().includes('основа'))
+                .reduce((acc, t) => acc + (parseFloat(String(t.count).replace(',', '.')) || 0), 0);
+            const draftSum = (ribbon.draft && ribbon.draft.top || []).reduce((a, b) => a + (Number(b) || 0), 0);
+            const auditEl = document.getElementById('thread-audit-badge');
+            if (auditEl) {
+                const diff = Math.round(warpSum - draftSum);
+                auditEl.textContent = `Основа по таблице: ${warpSum} • В зуб берда: ${draftSum} (${diff === 0 ? 'сходится' : 'разница ' + diff})`;
+                auditEl.className = `px-2.5 py-1 rounded-lg border font-medium ${diff === 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800'}`;
+            }
+            currentZoom = 1;
+            applyZoom();
+        };
+
+        function applyZoom() {
+            const wrap = document.getElementById('modal-draft-matrix');
+            if (!wrap) return;
+            wrap.style.transform = `scale(${currentZoom})`;
+            wrap.style.transformOrigin = 'top left';
+            document.querySelectorAll('.zoom-btn').forEach(b => {
+                const active = Number(b.dataset.zoom) === currentZoom;
+                b.className = `zoom-btn px-2 py-0.5 rounded border ${active ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white hover:bg-slate-100'}`;
+            });
+        }
+        document.querySelectorAll('.zoom-btn').forEach(btn => {
+            btn.addEventListener('click', () => { currentZoom = Number(btn.dataset.zoom) || 1; applyZoom(); });
+        });
+
+        document.getElementById('apply-template-btn')?.addEventListener('click', () => {
+            const val = document.getElementById('template-select')?.value;
+            if (!val || !editorState) return;
+            if (val === 'lrl25' || val === 'lrto20') {
+                const base = deepClone(defaultRibbonsData.find(r => val === 'lrl25' ? r.id.includes('ЛРЛ-25') : r.id.includes('ЛРТо-20')));
+                if (base) {
+                    editorState.threads = base.threads;
+                    editorState.card = base.card;
+                    editorState.draft = base.draft;
+                    editorState.reed = base.reed;
+                    fReed.value = base.reed;
+                    renderEditorThreads(); renderEditorCardMatrix(); renderEditorDraftMatrix(); renderEditorZones();
+                    showToast('Шаблон применён');
+                }
+            } else if (val === 'blank4') {
+                editorState.card = { rows: [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]] };
+                editorState.draft = { note: '', sideLabels: null, harnesses: [4,3,2,1], top: Array(12).fill(1), cells: {4:{},3:{},2:{},1:{}}, zones: [{label:'Раппорт',span:12,highlight:true}] };
+                renderEditorCardMatrix(); renderEditorDraftMatrix(); renderEditorZones();
+                showToast('Пустой шаблон 4 ремиз применён');
+            }
+        });
+
+        document.getElementById('draft-dup-zone-btn')?.addEventListener('click', () => {
+            if (!editorState) return;
+            const d = editorState.draft;
+            const n = d.top.length;
+            d.top = d.top.concat(deepClone(d.top));
+            d.harnesses.forEach(h => {
+                const srcCells = d.cells[h] || {};
+                for (let c = 0; c < n; c++) {
+                    if (srcCells[c]) srcCells[c + n] = srcCells[c];
+                }
+            });
+            draftColsInput.value = d.top.length;
+            renderEditorDraftMatrix();
+            showToast('Раппорт удвоен');
+        });
+        document.getElementById('draft-mirror-btn')?.addEventListener('click', () => {
+            if (!editorState) return;
+            const d = editorState.draft;
+            const n = d.top.length;
+            d.top.reverse();
+            d.harnesses.forEach(h => {
+                const srcCells = d.cells[h] || {};
+                const next = {};
+                for (let c = 0; c < n; c++) {
+                    if (srcCells[n - 1 - c]) next[c] = srcCells[n - 1 - c];
+                }
+                d.cells[h] = next;
+            });
+            renderEditorDraftMatrix();
+            showToast('Схема отзеркалена');
+        });
+
+        document.getElementById('export-csv-btn')?.addEventListener('click', () => {
+            const lines = ['Код;Наименование;Бердо;Ширина готовая;Вид нити;Назначение;Кол-во;Тепло/Тесс;Снование'];
+            ribbonsData.forEach(r => {
+                (r.threads || []).forEach(t => {
+                    const row = [r.id, r.fullName, r.reed, r.finishedWidth, t.type, t.purpose, t.count, t.tex, t.warping]
+                        .map(v => `"${String(v ?? '').replace(/"/g, '""')}"`);
+                    lines.push(row.join(';'));
+                });
+            });
+            const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `karty-lent-${new Date().toISOString().slice(0,10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Выгружен CSV для Excel');
+        });
+
+        const historyModal = document.getElementById('history-modal');
+        document.getElementById('history-btn')?.addEventListener('click', () => {
+            if (activeRibbonIndex === null) return;
+            const ribbon = ribbonsData[activeRibbonIndex];
+            const map = loadHistoryMap();
+            const list = map[String(ribbon.id)] || [];
+            const box = document.getElementById('history-list');
+            if (!list.length) {
+                box.innerHTML = '<p class="text-slate-500">Снимков пока нет. Они появятся после редактирования или сохранения карты.</p>';
+            } else {
+                box.innerHTML = list.map((entry, idx) => `
+                    <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50">
+                        <div>
+                            <div class="font-semibold text-slate-900">${new Date(entry.ts).toLocaleString('ru-RU')}</div>
+                            <div class="text-xs text-slate-500">Автор: ${escapeHtml(entry.actor)}</div>
+                        </div>
+                        <button type="button" data-hidx="${idx}" class="restore-hist-btn px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold ${canEditCards() ? '' : 'opacity-40 pointer-events-none'}">Откатить</button>
+                    </div>
+                `).join('');
+                box.querySelectorAll('.restore-hist-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const entry = list[Number(btn.dataset.hidx)];
+                        if (!entry) return;
+                        ribbonsData[activeRibbonIndex] = deepClone(entry.snapshot);
+                        saveRibbons(ribbonsData[activeRibbonIndex], null);
+                        handleSearch();
+                        historyModal.classList.add('hidden');
+                        openModal(activeRibbonIndex);
+                        showToast('Версия восстановлена');
+                    });
+                });
+            }
+            historyModal.classList.remove('hidden');
+        });
+        document.getElementById('close-history-btn')?.addEventListener('click', () => historyModal.classList.add('hidden'));
+
+        const origApplyCloudCards = window.applyCloudCards;
+        window.applyCloudCards = function(cloudCards, user) {
+            currentRole = getUserRole(user);
+            origApplyCloudCards(cloudCards, user);
+            applyRolePermissions();
+            saveQueue(loadQueue());
+            if (user) flushSyncQueue();
+        };
+
+        applyRolePermissions();
+        saveQueue(loadQueue());
+
     
         window.applyCloudCards = function(cloudCards, user) {
             currentUser = user || null;
