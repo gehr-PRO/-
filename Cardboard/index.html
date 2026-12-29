@@ -130,87 +130,56 @@
     <!-- Шапка сайта -->
     <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
-            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                <!-- Логотип и название -->
-                <div class="flex items-center gap-3 shrink-0">
-                    <div class="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-sm shrink-0">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                    </div>
-                    <div>
-                        <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-tight">Технологические карты лент</h1>
-                        <p class="text-xs text-slate-500 font-medium">Цех ХБЛ • Производственная документация</p>
-                    </div>
-                </div>
-
-                <!-- Поиск и панель действий -->
-                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 lg:max-w-3xl lg:justify-end">
-                    <!-- Поиск -->
-                    <div class="relative flex-1 sm:max-w-xs">
-                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            <div class="flex flex-col gap-3">
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                    <!-- Логотип и название -->
+                    <div class="flex items-center gap-3 shrink-0">
+                        <div class="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-sm shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                             </svg>
                         </div>
-                        <input type="text" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;">
-                        <input
-                            type="search"
-                            id="search-input"
-                            name="q_ribbon_filter_x"
-                            autocomplete="new-password"
-                            autocorrect="off"
-                            autocapitalize="off"
-                            spellcheck="false"
-                            readonly
-                            placeholder="Поиск по названию, берду, сырью..."
-                            class="w-full pl-9 pr-8 py-2 bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 outline-none transition-all focus:ring-4 focus:ring-slate-900/5"
-                        >
-                        <button
-                            id="clear-search"
-                            class="hidden absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600"
-                            aria-label="Очистить поиск"
-                        >
-                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </button>
+                        <div>
+                            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-tight">Технологические карты лент</h1>
+                            <p class="text-xs text-slate-500 font-medium">Цех ХБЛ • Производственная документация</p>
+                        </div>
                     </div>
 
-                    <!-- Кнопки управления -->
-                    <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
-                    <div id="auth-controls" class="flex items-center gap-1.5 shrink-0">
-                        <span id="auth-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
-                            <span id="auth-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-                            <span id="auth-user-label">Гость</span> <span id="auth-role-badge" class="ml-1 px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px] font-bold uppercase">viewer</span>
-                        </span>
-                        <button
-                            id="auth-open-btn"
-                            type="button"
-                            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
-                        >
-                            Войти
-                        </button>
-                        <button
-                            id="auth-logout-btn"
-                            type="button"
-                            class="hidden px-2.5 py-2 rounded-xl bg-white hover:bg-red-50 text-red-700 border border-slate-200 hover:border-red-200 text-xs font-semibold transition-colors whitespace-nowrap"
-                            title="Выйти из аккаунта"
-                        >
-                            Выйти
-                        </button>
-                        <button
-                            id="pwa-install-btn"
-                            type="button"
-                            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors whitespace-nowrap"
-                        >
-                            Установить
-                        </button>
-                    </div>
+                    <!-- Кнопки управления и аккаунт -->
+                    <div class="flex items-center gap-2 flex-wrap lg:justify-end">
+                        <div id="auth-controls" class="flex items-center gap-1.5 shrink-0">
+                            <span id="auth-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+                                <span id="auth-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+                                <span id="auth-user-label" class="max-w-[200px] truncate">Гость</span>
+                                <span id="auth-role-badge" class="ml-0.5 px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px] font-bold uppercase shrink-0">viewer</span>
+                            </span>
+                            <button
+                                id="auth-open-btn"
+                                type="button"
+                                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
+                            >
+                                Войти
+                            </button>
+                            <button
+                                id="auth-logout-btn"
+                                type="button"
+                                class="hidden px-2.5 py-2 rounded-xl bg-white hover:bg-red-50 text-red-700 border border-slate-200 hover:border-red-200 text-xs font-semibold transition-colors whitespace-nowrap"
+                                title="Выйти из аккаунта"
+                            >
+                                Выйти
+                            </button>
+                            <button
+                                id="pwa-install-btn"
+                                type="button"
+                                class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors whitespace-nowrap"
+                            >
+                                Установить
+                            </button>
+                        </div>
                         <button
                             id="create-card-btn"
                             type="button"
-                            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors shadow-xs flex-1 sm:flex-none whitespace-nowrap"
+                            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors shadow-xs whitespace-nowrap"
                         >
                             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
@@ -237,7 +206,7 @@
                             <span class="hidden sm:inline">CSV/Excel</span>
                         </button>
                         <button
-                            id="import-json-btn" 
+                            id="import-json-btn"
                             type="button"
                             class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
                             title="Загрузить базу карт из JSON-файла"
@@ -249,6 +218,37 @@
                         </button>
                         <input type="file" id="import-json-input" accept=".json,application/json" class="hidden">
                     </div>
+                </div>
+
+                <!-- Вторая строка: полноширинное поле поиска без наложений -->
+                <div class="relative w-full">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </div>
+                    <input type="text" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;">
+                    <input
+                        type="search"
+                        id="search-input"
+                        name="q_ribbon_filter_x"
+                        autocomplete="new-password"
+                        autocorrect="off"
+                        autocapitalize="off"
+                        spellcheck="false"
+                        readonly
+                        placeholder="Поиск по названию, берду, сырью..."
+                        class="w-full pl-9 pr-8 py-2 bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 outline-none transition-all focus:ring-4 focus:ring-slate-900/5"
+                    >
+                    <button
+                        id="clear-search"
+                        class="hidden absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600"
+                        aria-label="Очистить поиск"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
                 </div>
             </div>
         </div>
