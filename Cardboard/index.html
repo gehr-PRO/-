@@ -2258,11 +2258,37 @@
             return collection(db, 'users', user.uid, 'ribbons');
         }
 
+        function serializeCardForFirestore(card) {
+            const copy = JSON.parse(JSON.stringify(card || {}));
+            if (copy.card && Array.isArray(copy.card.rows)) {
+                copy.card.rowsJson = JSON.stringify(copy.card.rows);
+                delete copy.card.rows;
+            }
+            return copy;
+        }
+
+        function hydrateCardFromFirestore(data) {
+            const copy = { ...(data || {}) };
+            delete copy.updatedAt;
+            if (copy.card && typeof copy.card.rowsJson === 'string' && !Array.isArray(copy.card.rows)) {
+                try {
+                    copy.card.rows = JSON.parse(copy.card.rowsJson);
+                } catch (_) {
+                    copy.card.rows = [];
+                }
+            }
+            if (copy.card && 'rowsJson' in copy.card) {
+                delete copy.card.rowsJson;
+            }
+            return copy;
+        }
+
         window.firebaseSync = {
             async saveCard(card) {
                 if (!auth.currentUser) return;
                 const ref = doc(cardsCollectionRef(auth.currentUser), docIdForCard(card));
-                await setDoc(ref, { ...card, updatedAt: Date.now() }, { merge: true });
+                const payload = serializeCardForFirestore(card);
+                await setDoc(ref, { ...payload, updatedAt: Date.now() }, { merge: true });
             },
             async deleteCard(cardId) {
                 if (!auth.currentUser) return;
@@ -2356,11 +2382,7 @@
                     }
                 }
                 unsubCards = onSnapshot(colRef, (snapshot) => {
-                    const cards = snapshot.docs.map(d => {
-                        const data = d.data();
-                        delete data.updatedAt;
-                        return data;
-                    });
+                    const cards = snapshot.docs.map(d => hydrateCardFromFirestore(d.data()));
                     window.applyCloudCards(cards, user);
                 }, (err) => {
                     console.warn('Firestore snapshot error:', err);
