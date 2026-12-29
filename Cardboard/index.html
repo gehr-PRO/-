@@ -125,14 +125,8 @@
         .paint-active td { cursor: crosshair !important; }
 
     
-        /* Мобильные боковые отступы для сайта, карточки ленты и окна создания/редактирования */
+        /* На мобильных экранах не двигаем весь сайт: отступы только у модалок */
         @media (max-width: 639px) {
-            header > div,
-            main,
-            footer > div {
-                padding-left: 18px !important;
-                padding-right: 18px !important;
-            }
             #ribbon-modal {
                 padding: 14px !important;
             }
@@ -2503,6 +2497,33 @@
         handleSearch();
 
         window.showAppToast = showToast;
+
+        const moreActionsBtn = document.getElementById('more-actions-btn');
+        const moreActionsMenu = document.getElementById('more-actions-menu');
+        if (moreActionsBtn && moreActionsMenu) {
+            moreActionsBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                moreActionsMenu.classList.toggle('hidden');
+            });
+            document.addEventListener('click', (e) => {
+                if (!moreActionsMenu.classList.contains('hidden') && !moreActionsMenu.contains(e.target) && e.target !== moreActionsBtn) {
+                    moreActionsMenu.classList.add('hidden');
+                }
+            });
+        }
+        document.getElementById('m-export-json-btn')?.addEventListener('click', () => {
+            moreActionsMenu?.classList.add('hidden');
+            exportJsonBtn?.click();
+        });
+        document.getElementById('m-export-csv-btn')?.addEventListener('click', () => {
+            moreActionsMenu?.classList.add('hidden');
+            document.getElementById('export-csv-btn')?.click();
+        });
+        document.getElementById('m-import-json-btn')?.addEventListener('click', () => {
+            moreActionsMenu?.classList.add('hidden');
+            importJsonInput?.click();
+        });
+
 </script>
 
     <script type="module">
