@@ -153,13 +153,16 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                             </svg>
                         </div>
+                        <input type="text" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;">
                         <input
                             type="search"
                             id="search-input"
-                            name="ribbon-catalog-search"
-                            autocomplete="off"
+                            name="q_ribbon_filter_x"
+                            autocomplete="new-password"
+                            autocorrect="off"
                             autocapitalize="off"
                             spellcheck="false"
+                            readonly
                             placeholder="Поиск по названию, берду, сырью..."
                             class="w-full pl-9 pr-8 py-2 bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 outline-none transition-all focus:ring-4 focus:ring-slate-900/5"
                         >
@@ -1892,10 +1895,35 @@
             importJsonInput.value = '';
         });
 
+        // Защита от автозаполнения email менеджера паролей в поле поиска
+        function scrubSearchAutofill() {
+            const v = (searchInput.value || '').trim();
+            if (v.includes('@') || (currentUser && currentUser.email && v === currentUser.email)) {
+                searchInput.value = '';
+                clearSearchBtn.classList.add('hidden');
+                handleSearch();
+            }
+        }
+        const unlockSearch = () => {
+            if (searchInput.hasAttribute('readonly')) {
+                searchInput.removeAttribute('readonly');
+            }
+        };
+        searchInput.addEventListener('pointerdown', unlockSearch, { passive: true });
+        searchInput.addEventListener('focus', unlockSearch);
+        window.addEventListener('pageshow', () => {
+            searchInput.value = '';
+            clearSearchBtn.classList.add('hidden');
+            handleSearch();
+        });
+
         // Первичная отрисовка (сброс возможного автозаполнения браузера)
         searchInput.value = '';
         clearSearchBtn.classList.add('hidden');
         handleSearch();
+        setTimeout(scrubSearchAutofill, 120);
+        setTimeout(scrubSearchAutofill, 600);
+        setTimeout(scrubSearchAutofill, 1500);
 
         const HISTORY_KEY = 'ribbon_tech_cards_history_v1';
         const QUEUE_KEY = 'ribbon_tech_cards_queue_v1';
@@ -2232,6 +2260,7 @@
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(ribbonsData));
                     handleSearch();
                 }
+                scrubSearchAutofill();
             } else {
                 badge.classList.add('hidden');
                 dot.className = 'w-2 h-2 rounded-full bg-slate-400';
