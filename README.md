@@ -1,22 +1,42 @@
 # Menyoo
 
-Строгий одностраничный навигационный хаб для проектов на GitHub Pages по адресу `https://gehr-pro.github.io/-/`.
+Строгий одностраничный навигационный хаб для быстрого перехода к веб-проектам на GitHub Pages.
+
+**Адрес:** <https://gehr-pro.github.io/-/>
 
 ## Проекты
 
-- **Calendar** (`1`) — `https://gehr-pro.github.io/-/Calendar/`
-- **Service** (`2`) — `https://gehr-pro.github.io/-/service/`
-- **BlockBlast** (`3`) — `https://gehr-pro.github.io/-/BlockBlast/`
-- **Otsechka** (`4`) — `https://gehr-pro.github.io/-/Otsechka/`
+| Клавиша | Проект | Ссылка |
+| :--- | :--- | :--- |
+| `1` | **Calendar** | [gehr-pro.github.io/-/Calendar/](https://gehr-pro.github.io/-/Calendar/) |
+| `2` | **Service** | [gehr-pro.github.io/-/service/](https://gehr-pro.github.io/-/service/) |
+| `3` | **BlockBlast** | [gehr-pro.github.io/-/BlockBlast/](https://gehr-pro.github.io/-/BlockBlast/) |
+| `4` | **Otsechka** | [gehr-pro.github.io/-/Otsechka/](https://gehr-pro.github.io/-/Otsechka/) |
+| `5` | **Cardboard** | [gehr-pro.github.io/-/Cardboard/](https://gehr-pro.github.io/-/Cardboard/) |
 
-## Горячие клавиши
+## Особенности
 
-- `1` — открыть Calendar
-- `2` — открыть Service
-- `3` — открыть BlockBlast
-- `4` — открыть Otsechka
+- **Минималистичный интерфейс:** тёмная тема, тонкие границы и моноширинные пути без лишнего декора.
+- **Один файл:** вся разметка, стили и логика находятся в `index.html`.
+- **Горячие клавиши:** мгновенный переход по клавишам `1`–`5` (игнорируются при фокусе в полях ввода и при зажатых модификаторах).
+- **Адаптивность:** сетка автоматически перестраивается под мобильные экраны.
 
-## Запуск и публикация
+## Структура репозитория
+
+```text
+/
+├── index.html   # Главная страница портала Menyoo
+└── README.md    # Документация проекта
+```
+
+## Добавление нового проекта
+
+1. Откройте `index.html`.
+2. В блоке `.grid` добавьте новую карточку `<a class="card" ...>` с нужным `href`, заголовком, путём и `data-shortcut`.
+3. Обновите подсказку горячих клавиш в `<footer>`.
+4. Добавьте проект в таблицу выше в `README.md`.
+
+## Публикация
 
 1. Поместите `index.html` в корень репозитория.
-2. Включите GitHub Pages в настройках репозитория (ветка `main` / корень `/`).
+2. Включите **GitHub Pages** в настройках репозитория (ветка `main`, корень `/`).
