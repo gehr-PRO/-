@@ -2084,11 +2084,11 @@
     align-items: baseline;
   }
   .plate-slot.plate-slot--letter {
-    font-size: 0.78em;
+    font-size: 0.70em;
     line-height: 1;
   }
   .plate-slot.plate-slot--digit {
-    font-size: 1.16em;
+    font-size: 1.32em;
     line-height: 1;
   }
   .plate-input-display {
@@ -2104,10 +2104,10 @@
     padding: 0;
   }
   .plate-input-display .plate-ch-letter {
-    font-size: 0.78em;
+    font-size: 0.70em;
   }
   .plate-input-display .plate-ch-digit {
-    font-size: 1.16em;
+    font-size: 1.32em;
   }
   .plate-input-display.is-placeholder {
     opacity: 0.52;
@@ -2201,14 +2201,14 @@
     box-shadow: 0 0 12px rgba(0, 240, 255, 0.45);
   }
   [data-theme="stalker"] .plate-visual {
-    background: #e6e0c5;
+    background: transparent;
     border-color: #c8a24a;
   }
   [data-theme="marlboro"] .plate-visual {
     border-color: #d41c24;
   }
   [data-theme="pravda"] .plate-visual {
-    background: #f7f1e3;
+    background: transparent;
     border-color: #1c1915;
   }
   [data-theme="cocacola"] .plate-visual {
@@ -2609,9 +2609,9 @@
     display: inline-flex;
     align-items: center;
     gap: 0;
-    background: #ffffff;
-    color: #0b0d10;
-    border: 2px solid #0b0d10;
+    background: transparent;
+    color: inherit;
+    border: 1.5px solid var(--border-strong, rgba(255,255,255,0.28));
     border-radius: calc(var(--panel-radius) * 0.42);
     font-family: var(--mono-font);
     font-weight: 700;
@@ -2636,12 +2636,12 @@
     letter-spacing: 0.04em;
   }
   .plate-ch-letter {
-    font-size: 0.78em;
+    font-size: 0.70em;
     line-height: 1;
     display: inline-block;
   }
   .plate-ch-digit {
-    font-size: 1.16em;
+    font-size: 1.32em;
     line-height: 1;
     display: inline-block;
     margin: 0 0.02em;
@@ -2650,19 +2650,29 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-left: 2px solid #0b0d10;
+    border-left: 1.5px solid var(--border-strong, rgba(255,255,255,0.28));
     letter-spacing: 0.04em;
     height: 100%;
   }
   /* Размеры */
+  .plate-badge--sm {
+    width: 118px;
+    min-width: 118px;
+    max-width: 118px;
+    justify-content: space-between;
+  }
   .plate-badge--sm .plate-badge-main {
     font-size: 13px;
     padding: 3px 6px;
+    flex: 1;
+    justify-content: center;
   }
   .plate-badge--sm .plate-badge-region {
     font-size: 11px;
     padding: 3px 5px;
-    min-width: 26px;
+    width: 34px;
+    min-width: 34px;
+    flex-shrink: 0;
   }
   .plate-badge--md .plate-badge-main {
     font-size: 17px;
@@ -2712,7 +2722,7 @@
     border-left-color: #00f0ff;
   }
   [data-theme="stalker"] .plate-badge {
-    background: #e6e0c5;
+    background: transparent;
     border-color: #c8a24a;
   }
   [data-theme="stalker"] .plate-badge-region {
@@ -2722,7 +2732,7 @@
     border-color: #141414;
   }
   [data-theme="pravda"] .plate-badge {
-    background: #f7f1e3;
+    background: transparent;
     border-color: #1c1915;
   }
   [data-theme="cocacola"] .plate-badge {
@@ -2732,6 +2742,24 @@
     text-decoration: none;
     display: inline-flex;
     align-items: center;
+  }
+
+
+  .plate-input-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .plate-live-preview-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 30px;
+  }
+  .plate-live-preview-label {
+    font-size: 11px;
+    color: var(--text-muted);
   }
 
 </style>
@@ -2856,10 +2884,8 @@
       <form id="addClientForm" novalidate style="display:flex;flex-direction:column;gap:var(--gap);">
         <div class="field-group">
           <label class="field-label" for="plateInput">Гос номер *</label>
-          <div class="field-input plate-input plate-input-display is-placeholder" id="plateInputDisplay" role="button" tabindex="0" aria-label="Гос номер"></div>
-          <input class="field-input plate-input plate-input-native-hidden" id="plateInput" type="text" placeholder="А123ВС52" maxlength="9" autocomplete="off" readonly inputmode="none" tabindex="-1">
-          <div id="plateKeypadMount"></div>
-          <span class="field-hint">Формат РФ: А123ВС52 / А123ВС152 (можно нажимать кнопки или вводить с клавиатуры)</span>
+          <input class="field-input plate-input" id="plateInput" type="text" placeholder="А123ВС52" maxlength="9" autocomplete="off">
+          <span class="field-hint">Формат РФ: А123ВС52 / А123ВС152</span>
         </div>
 
         <div class="field-group">
@@ -2878,7 +2904,7 @@
 
         <div class="field-group">
           <label class="field-label" for="vkInput">Ссылка на VK</label>
-          <input class="field-input" id="vkInput" type="text" placeholder="vk.ru/gehrpro / https://vk.ru/gehrpro" autocomplete="off">
+          <input class="field-input" id="vkInput" type="text" placeholder="vk.com" autocomplete="off">
           <span class="field-hint">Необязательно. Формат: vk.ru/gehrpro или https://vk.ru/gehrpro</span>
         </div>
 
@@ -3318,7 +3344,7 @@
           <span id="fbStatus" class="style-pill">Оффлайн (localStorage)</span>
         </div>
         <div class="btn-row">
-          <input class="field-input" id="fbEmail" type="email" placeholder="Email мастера (напр. benker@mail.ru)" autocomplete="username" style="flex:1 1 180px;">
+          <input class="field-input" id="fbEmail" type="email" placeholder="Email" autocomplete="username" style="flex:1 1 180px;">
           <input class="field-input" id="fbPassword" type="password" placeholder="Пароль" autocomplete="current-password" style="flex:1 1 150px;">
           <button type="button" class="btn btn-sm btn-primary" id="fbLoginBtn">Войти</button>
           <button type="button" class="btn btn-sm is-hidden" id="fbLogoutBtn">Выйти</button>
@@ -3480,9 +3506,7 @@
       <div id="clientEditMode" class="is-hidden">
         <div class="field-group">
           <label class="field-label" for="cardPlateInput">Гос номер авто *</label>
-          <div class="field-input plate-input plate-input-display is-placeholder" id="cardPlateInputDisplay" role="button" tabindex="0" aria-label="Гос номер"></div>
-          <input class="field-input plate-input plate-input-native-hidden" id="cardPlateInput" type="text" maxlength="9" autocomplete="off" readonly inputmode="none" tabindex="-1">
-          <div id="cardPlateKeypadMount"></div>
+          <input class="field-input plate-input" id="cardPlateInput" type="text" placeholder="А123ВС52" maxlength="9" autocomplete="off">
           <span class="field-hint">Формат РФ: А123ВС52 / А123ВС152</span>
         </div>
         <div class="field-group">
@@ -3499,7 +3523,7 @@
         </div>
         <div class="field-group">
           <label class="field-label" for="cardVkInput">Ссылка на VK</label>
-          <input class="field-input" id="cardVkInput" type="text" placeholder="vk.ru/gehrpro / https://vk.ru/gehrpro" autocomplete="off">
+          <input class="field-input" id="cardVkInput" type="text" placeholder="vk.com" autocomplete="off">
           <span class="field-hint">Необязательно. Формат: vk.ru/gehrpro или https://vk.ru/gehrpro</span>
         </div>
         <div class="field-group">
@@ -4540,7 +4564,10 @@
     phoneInput.value = normalizePhoneDigits(phoneInput.value);
   });
 
-  plateInput.addEventListener("input", function () {
+  plateInput.addEventListener("change", function () {
+    plateInput.value = normalizePlate(plateInput.value).slice(0, 9);
+  });
+  plateInput.addEventListener("blur", function () {
     plateInput.value = normalizePlate(plateInput.value).slice(0, 9);
   });
 
@@ -4584,6 +4611,7 @@
     updateVkButton(document.getElementById("vkLinkBtn"), client.vk || "");
     cardCommentView.textContent = client.comment || "Нет комментария";
     cardPlateInput.value = client.plate;
+    syncLivePlatePreview(cardPlateInput, document.getElementById("cardPlateLivePreview"));
     if (cardPlateKeypad) { cardPlateKeypad.render(); cardPlateKeypad.hide(); }
     cardOwnerInput.value = client.owner;
     cardPhoneInput.value = normalizePhoneDigits(client.phone);
@@ -4761,7 +4789,10 @@
     document.getElementById("clientViewButtons").classList.remove("is-hidden");
   });
 
-  cardPlateInput.addEventListener("input", function () {
+  cardPlateInput.addEventListener("change", function () {
+    cardPlateInput.value = normalizePlate(cardPlateInput.value).slice(0, 9);
+  });
+  cardPlateInput.addEventListener("blur", function () {
     cardPlateInput.value = normalizePlate(cardPlateInput.value).slice(0, 9);
   });
   cardPhoneInput.addEventListener("input", function () {
@@ -5294,7 +5325,8 @@
     };
   }
 
-  var addPlateKeypad = createPlateKeypad(
+  var addPlateKeypad = null; /* removed */
+  if (false) createPlateKeypad(
     document.getElementById("plateKeypadMount"),
     plateInput,
     {
@@ -5308,7 +5340,8 @@
     }
   );
 
-  var cardPlateKeypad = createPlateKeypad(
+  var cardPlateKeypad = null; /* removed */
+  if (false) createPlateKeypad(
     document.getElementById("cardPlateKeypadMount"),
     cardPlateInput,
     {
