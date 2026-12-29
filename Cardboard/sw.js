@@ -1,16 +1,15 @@
-const CACHE_NAME = 'ribbon-cards-pwa-v1';
-const ASSETS = [
+const CACHE_NAME = 'ribbon-cards-v3-pwa-v1';
+const STATIC_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './icon.svg',
-  './404.html',
-  './data/ribbons.json'
+  './404.html'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
   );
   self.skipWaiting();
 });

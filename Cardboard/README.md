@@ -1,16 +1,13 @@
-# Карты лент — PWA для GitHub Pages
+# Технологические карты лент (v3 + Firebase Auth + Firestore + PWA)
 
-Готовый комплект файлов одностраничного PWA-приложения технологических карт лент (`ЛРЛ-25-бч-4`, `ЛРТо-20-ч`, `ЛРТо-25-ч`).
+Проект собран на базе исходного `карты лент_v3.html` с сохранением всех вкладок (состав нитей, схема картона, проборка галев), редактора, печати, экспорта/импорта JSON и `localStorage`.
 
-## Состав архива
-- `index.html` — приложение (список карт, модальный просмотр, редактор, печать, экспорт/импорт JSON, `localStorage` + Cloud Firestore).
-- `manifest.webmanifest` — манифест PWA.
-- `sw.js` — Service Worker для оффлайн-кэширования.
-- `404.html` — SPA-фолбэк для GitHub Pages.
-- `icon.svg` — иконка приложения.
-- `data/ribbons.json` — данные лент, извлечённые из исходных `.xlsx` файлов.
+## Что добавлено
+- **Firebase Auth** (Email/пароль, регистрация, вход через Google) для проекта `cardboard-xbl`.
+- **Cloud Firestore** (`users/{uid}/ribbons`) с синхронизацией в реальном времени и автоматическим фолбэком в `localStorage`.
+- **PWA** (`manifest.webmanifest`, `sw.js`, `icon.svg`, `404.html`, кнопка установки).
 
-## Публикация на GitHub Pages
-1. Создайте репозиторий на GitHub и загрузите все файлы из архива в корень ветки `main`.
-2. Откройте **Settings → Pages**, выберите источник **Deploy from a branch**, ветку `main` и папку `/ (root)`.
-3. После публикации откройте URL вида `https://<username>.github.io/<repo>/`.
+## Деплой на GitHub Pages
+1. Распакуйте архив и загрузите файлы в корень ветки `main`.
+2. Включите **Settings → Pages → Deploy from a branch** (`main`, `/ (root)`).
+3. В Firebase Console → **Authentication → Settings → Authorized domains** добавьте ваш домен `*.github.io`.
