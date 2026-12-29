@@ -96,12 +96,16 @@
             .print-only-block {
                 display: block !important;
             }
-            .tab-panel {
+            .tab-panel:not(.hidden) {
                 display: block !important;
                 opacity: 1 !important;
                 margin-bottom: 10mm !important;
                 break-inside: avoid;
                 page-break-inside: avoid;
+            }
+            .tab-panel.hidden,
+            #modal-specs-section.hidden {
+                display: none !important;
             }
             .schema-scroll {
                 overflow: visible !important;
@@ -146,11 +150,11 @@
                     </div>
 
                     <!-- Кнопки управления и аккаунт -->
-                    <div class="flex items-center gap-2 flex-wrap lg:justify-end">
-                        <div id="auth-controls" class="flex items-center gap-1.5 shrink-0">
+                    <div class="flex items-center gap-2 flex-wrap min-w-0 max-w-full lg:justify-end">
+                        <div id="auth-controls" class="flex items-center gap-1.5 flex-wrap min-w-0 max-w-full">
                             <span id="auth-badge" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
                                 <span id="auth-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
-                                <span id="auth-user-label" class="max-w-[200px] truncate">Гость</span>
+                                <span id="auth-user-label" class="max-w-[110px] sm:max-w-[200px] truncate">Гость</span>
                                 <span id="auth-role-badge" class="ml-0.5 px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px] font-bold uppercase shrink-0">viewer</span>
                             </span>
                             <button
@@ -287,7 +291,7 @@
         </div>
 
         <!-- Сетка карточек лент -->
-        <div id="ribbons-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div id="ribbons-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 min-w-0">
             <!-- Генерируется через JS -->
         </div>
 
@@ -2287,9 +2291,7 @@
             if (role === 'viewer' || role === 'master' || role === 'admin') {
                 currentRole = role;
                 // 3 print checkboxes: Показатели, Картон, Проборка
-        printBtn.onclick = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
+                function applyPrintSelection() {
             const showSpecs = document.getElementById('print-opt-specs')?.checked ?? true;
             const showCard = document.getElementById('print-opt-card')?.checked ?? true;
             const showDraft = document.getElementById('print-opt-draft')?.checked ?? true;
@@ -2303,14 +2305,26 @@
             cardTab?.classList.toggle('hidden', !showCard);
             draftTab?.classList.toggle('hidden', !showDraft);
             nav?.classList.add('hidden');
+        }
 
+        function restoreAfterPrint() {
+            const specsSec = document.getElementById('modal-specs-section');
+            const nav = modalEl.querySelector('nav[aria-label="Вкладки карты"]')?.parentElement;
+            specsSec?.classList.remove('hidden');
+            nav?.classList.remove('hidden');
+            const activeBtn = document.querySelector('.tab-btn.border-slate-900');
+            switchTab(activeBtn ? activeBtn.dataset.tab : 'threads');
+        }
+
+        window.addEventListener('beforeprint', applyPrintSelection);
+        window.addEventListener('afterprint', () => setTimeout(restoreAfterPrint, 100));
+
+        printBtn.onclick = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            applyPrintSelection();
             window.print();
-            setTimeout(() => {
-                specsSec?.classList.remove('hidden');
-                nav?.classList.remove('hidden');
-                const activeBtn = document.querySelector('.tab-btn.border-slate-900');
-                switchTab(activeBtn ? activeBtn.dataset.tab : 'threads');
-            }, 400);
+            setTimeout(restoreAfterPrint, 600);
         };
 
         document.querySelectorAll('.filter-chip').forEach(chip => {
