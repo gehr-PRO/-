@@ -125,22 +125,64 @@
         .paint-active td { cursor: crosshair !important; }
 
     
-        /* На мобильных экранах не двигаем весь сайт: отступы только у модалок */
-        @media (max-width: 639px) {
-            #ribbon-modal {
-                padding: 14px !important;
+        /* Модалки в мобильном и горизонтальном режиме раскрываются на весь экран (см. ниже) */
+
+
+        /* Полноэкранные модалки на мобильных и в горизонтальном виде (низкая высота экрана) */
+        @media (max-width: 1023px), (max-height: 600px) {
+            #ribbon-modal,
+            #editor-modal,
+            #auth-modal {
+                padding: 0 !important;
+                align-items: stretch !important;
+                justify-content: stretch !important;
             }
-            #editor-modal {
-                padding: 14px !important;
+            #print-area,
+            #editor-modal > div,
+            #auth-modal > div {
+                width: 100vw !important;
+                max-width: 100vw !important;
+                height: 100dvh !important;
+                max-height: 100dvh !important;
+                border-radius: 0 !important;
+                border: none !important;
+                margin: 0 !important;
             }
             #print-area,
             #editor-modal > div {
-                width: calc(100% - 4px) !important;
-                max-width: calc(100vw - 28px) !important;
-                border-radius: 18px !important;
+                overflow-y: auto !important;
+                overflow-x: hidden !important;
+                -webkit-overflow-scrolling: touch;
+            }
+            #auth-modal > div {
+                display: flex !important;
+                flex-direction: column !important;
+            }
+            #auth-modal > div > .p-5 {
+                overflow-y: auto !important;
+                flex: 1 1 auto !important;
             }
         }
-
+        /* Компактные отступы внутри полноэкранных окон в горизонтальном режиме */
+        @media (orientation: landscape) and (max-height: 540px) {
+            #ribbon-modal #print-area > div:first-child {
+                padding: 0.625rem 1rem !important;
+                gap: 0.5rem !important;
+            }
+            #editor-modal > div > div:first-child,
+            #editor-modal > div > div:last-child,
+            #auth-modal > div > div:first-child {
+                padding: 0.625rem 1rem !important;
+            }
+            #ribbon-modal #print-area > div:nth-child(2),
+            #editor-modal > div > div:nth-child(2) {
+                padding: 0.75rem 1rem !important;
+            }
+            #modal-title {
+                font-size: 1.05rem !important;
+                line-height: 1.25rem !important;
+            }
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans antialiased">
@@ -151,7 +193,7 @@
     </div>
 
     <!-- Шапка сайта -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <header class="bg-white border-b border-slate-200 relative z-30 no-print">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
             <div class="flex flex-col gap-3">
                 <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
@@ -355,7 +397,7 @@
     >
         <div
             id="print-area"
-            class="modal-animate relative w-full max-w-5xl min-w-0 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto max-h-[92vh] flex flex-col"
+            class="modal-animate relative w-full max-w-5xl min-w-0 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-y-auto overflow-x-hidden my-auto max-h-[92vh] block"
         >
             <!-- Шапка модального окна -->
             <div class="flex flex-col gap-3 px-4 sm:px-6 py-4 border-b border-slate-200 bg-slate-50/80">
@@ -455,8 +497,8 @@
                 </div>
             </div>
 
-            <!-- Прокручиваемое тело модального окна -->
-            <div class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-6">
+            <!-- Тело модального окна (прокручивается вместе с шапкой) -->
+            <div class="p-5 sm:p-6 space-y-6">
                 <!-- Ключевые показатели -->
                 <div id="modal-specs-section">
                     <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Ключевые показатели</h3>
@@ -593,7 +635,7 @@
         aria-modal="true"
         aria-labelledby="editor-title"
     >
-        <div class="modal-animate w-full max-w-6xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto max-h-[94vh] flex flex-col">
+        <div class="modal-animate w-full max-w-6xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-y-auto overflow-x-hidden my-auto max-h-[94vh] block">
             <!-- Шапка редактора -->
             <div class="flex items-center justify-between gap-4 px-5 sm:px-6 py-4 border-b border-slate-200 bg-slate-50">
                 <div>
@@ -612,8 +654,8 @@
                 </button>
             </div>
 
-            <!-- Тело редактора -->
-            <div class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-6">
+            <!-- Тело редактора (прокручивается вместе с шапкой и футером) -->
+            <div class="p-5 sm:p-6 space-y-6">
                 <!-- Ошибка валидации -->
                 <div id="editor-error" class="hidden rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 font-medium"></div>
 
@@ -857,7 +899,7 @@
         aria-modal="true"
         aria-labelledby="auth-modal-title"
     >
-        <div class="modal-animate w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div class="modal-animate w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[96dvh]">
             <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50">
                 <div>
                     <h2 id="auth-modal-title" class="text-lg font-bold text-slate-900">Вход в облачную базу</h2>
@@ -2499,6 +2541,112 @@
             setTimeout(restoreAfterPrintV15, 600);
         };
         handleSearch();
+
+
+        /* =========================================================
+           ПОДДЕРЖКА КНОПКИ «НАЗАД» НА ТЕЛЕФОНЕ (HISTORY API)
+           ========================================================= */
+        let modalHistoryDepth = 0;
+        let isPoppingHistory = false;
+
+        function pushModalState(name) {
+            try {
+                history.pushState({ modal: name, depth: ++modalHistoryDepth }, '');
+            } catch (_) {}
+        }
+
+        function popModalStateOnManualClose() {
+            if (isPoppingHistory) return;
+            if (modalHistoryDepth > 0) {
+                modalHistoryDepth--;
+                try { history.back(); } catch (_) {}
+            }
+        }
+
+        function getTopOpenModal() {
+            const importPrev = document.getElementById('import-preview-modal');
+            if (importPrev && !importPrev.classList.contains('hidden')) return 'import';
+            const hist = document.getElementById('history-modal');
+            if (hist && !hist.classList.contains('hidden')) return 'history';
+            const auth = document.getElementById('auth-modal');
+            if (auth && !auth.classList.contains('hidden')) return 'auth';
+            const editor = document.getElementById('editor-modal');
+            if (editor && !editor.classList.contains('hidden')) return 'editor';
+            const ribbon = document.getElementById('ribbon-modal');
+            if (ribbon && !ribbon.classList.contains('hidden')) return 'ribbon';
+            return null;
+        }
+
+        window.addEventListener('popstate', () => {
+            const top = getTopOpenModal();
+            if (!top) {
+                modalHistoryDepth = 0;
+                return;
+            }
+            isPoppingHistory = true;
+            if (modalHistoryDepth > 0) modalHistoryDepth--;
+            if (top === 'import') {
+                document.getElementById('import-preview-modal')?.classList.add('hidden');
+            } else if (top === 'history') {
+                document.getElementById('history-modal')?.classList.add('hidden');
+            } else if (top === 'auth') {
+                document.getElementById('auth-modal')?.classList.add('hidden');
+            } else if (top === 'editor') {
+                closeEditor();
+            } else if (top === 'ribbon') {
+                closeModal();
+            }
+            isPoppingHistory = false;
+        });
+
+        // Оборачиваем открытие/закрытие модалок просмотра и редактора
+        const _origOpenModalForHistory = openModal;
+        openModal = function(index) {
+            const wasHidden = modalEl.classList.contains('hidden');
+            _origOpenModalForHistory(index);
+            if (wasHidden && !modalEl.classList.contains('hidden')) {
+                pushModalState('ribbon');
+            }
+        };
+
+        const _origCloseModalForHistory = closeModal;
+        closeModal = function() {
+            const wasOpen = !modalEl.classList.contains('hidden');
+            _origCloseModalForHistory();
+            if (wasOpen) popModalStateOnManualClose();
+        };
+
+        const _origOpenEditorForHistory = openEditor;
+        openEditor = function(index = null) {
+            const wasHidden = editorModal.classList.contains('hidden');
+            _origOpenEditorForHistory(index);
+            if (wasHidden && !editorModal.classList.contains('hidden')) {
+                pushModalState('editor');
+            }
+        };
+
+        const _origCloseEditorForHistory = closeEditor;
+        closeEditor = function() {
+            const wasOpen = !editorModal.classList.contains('hidden');
+            _origCloseEditorForHistory();
+            if (wasOpen) popModalStateOnManualClose();
+        };
+
+        // История версий и окно авторизации
+        document.getElementById('history-btn')?.addEventListener('click', () => {
+            const hm = document.getElementById('history-modal');
+            if (hm && !hm.classList.contains('hidden')) pushModalState('history');
+        });
+        document.getElementById('close-history-btn')?.addEventListener('click', () => {
+            popModalStateOnManualClose();
+        });
+        document.getElementById('auth-open-btn')?.addEventListener('click', () => {
+            const am = document.getElementById('auth-modal');
+            if (am && !am.classList.contains('hidden')) pushModalState('auth');
+        });
+        document.getElementById('close-auth-btn')?.addEventListener('click', () => {
+            popModalStateOnManualClose();
+        });
 
         window.showAppToast = showToast;
 
