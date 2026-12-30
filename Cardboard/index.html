@@ -54,66 +54,77 @@
         .toast-animate {
             animation: toastSlideIn 0.22s ease-out forwards;
         }
-        /* Стили для печати: все три блока аккуратно на одном листе без UI */
+        /* Стили для печати: каждый выбранный блок на отдельной странице */
+        #print-pages-host {
+            display: none;
+        }
         @media print {
             @page {
                 size: landscape;
                 margin: 8mm;
             }
             html, body {
-                height: auto !important;
-                overflow: visible !important;
-                background: #fff !important;
-            }
-            header, main, footer, .no-print {
-                display: none !important;
-            }
-            #ribbon-modal {
-                position: static !important;
-                display: block !important;
-                padding: 0 !important;
-                background: #fff !important;
-                overflow: visible !important;
-                backdrop-filter: none !important;
-            }
-            #print-area {
-                position: static !important;
                 width: 100% !important;
-                max-width: none !important;
+                height: auto !important;
+                min-height: 0 !important;
                 max-height: none !important;
                 overflow: visible !important;
+                position: static !important;
                 background: #fff !important;
-                box-shadow: none !important;
-                border: none !important;
-                border-radius: 0 !important;
-                padding: 0 !important;
                 margin: 0 !important;
+                padding: 0 !important;
             }
-            #print-area > div {
-                overflow: visible !important;
-                max-height: none !important;
-            }
-            .print-only-block {
-                display: block !important;
-            }
-            #modal-specs-section.print-hidden,
-            #tab-threads.print-hidden,
-            #tab-card.print-hidden,
-            #tab-draft.print-hidden {
+            header, main, footer, #ribbon-modal, #editor-modal, #auth-modal, #history-modal, #import-preview-modal, #toast-container, #sw-update-banner, .no-print {
                 display: none !important;
             }
-            .tab-panel.print-show {
+            #print-pages-host {
                 display: block !important;
-                opacity: 1 !important;
-                margin-bottom: 10mm !important;
-                break-inside: avoid;
-                page-break-inside: avoid;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #fff !important;
             }
-            .schema-scroll {
+            .print-sheet {
+                display: block !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+            .print-sheet:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+            .print-sheet-header {
+                display: flex !important;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                padding-bottom: 8px;
+                margin-bottom: 12px;
+                border-bottom: 1.5px solid #0f172a;
+            }
+            .print-sheet-title {
+                font-size: 16px;
+                font-weight: 700;
+                color: #0f172a;
+                margin: 0;
+            }
+            .print-sheet-meta {
+                font-size: 11px;
+                color: #475569;
+                white-space: nowrap;
+            }
+            .print-sheet .overflow-x-auto,
+            .print-sheet .schema-scroll {
                 overflow: visible !important;
             }
-            #modal-draft-matrix {
-                transform: none !important;
+            .print-sheet table {
+                width: max-content;
+                max-width: 100%;
+                border-collapse: collapse;
             }
             * {
                 -webkit-print-color-adjust: exact !important;
@@ -186,6 +197,7 @@
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans antialiased">
+    <div id="print-pages-host" aria-hidden="true"></div>
 
     <div id="sw-update-banner" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[70] bg-slate-900 text-white border border-slate-700 shadow-xl rounded-2xl px-4 py-2.5 flex items-center gap-3 text-xs sm:text-sm no-print">
         <span>Доступна новая версия приложения</span>
@@ -2500,46 +2512,75 @@
             });
         });
 
-        function applyPrintSelectionV15() {
-            const showSpecs = Boolean(document.getElementById('print-opt-specs')?.checked);
-            const showThreads = Boolean(document.getElementById('print-opt-threads')?.checked);
-            const showCard = Boolean(document.getElementById('print-opt-card')?.checked);
-            const showDraft = Boolean(document.getElementById('print-opt-draft')?.checked);
+        function buildPrintSheetsV28() {
+            const host = document.getElementById('print-pages-host');
+            if (!host) return;
+            host.innerHTML = '';
 
-            const specsSec = document.getElementById('modal-specs-section');
-            const threadsTab = document.getElementById('tab-threads');
-            const cardTab = document.getElementById('tab-card');
-            const draftTab = document.getElementById('tab-draft');
-            const nav = modalEl.querySelector('nav[aria-label="Вкладки карты"]')?.parentElement;
+            const ribbon = (activeRibbonIndex !== null && ribbonsData[activeRibbonIndex]) ? ribbonsData[activeRibbonIndex] : null;
+            const codeText = ribbon ? ribbon.id : (modalCodeBadge?.textContent || '');
+            const titleText = ribbon ? (ribbon.fullName || ribbon.id) : (modalTitle?.textContent || '');
+            const reedText = ribbon ? `Бердо ${ribbon.reed || '—'}` : (modalReedBadge?.textContent || '');
 
-            specsSec?.classList.toggle('print-hidden', !showSpecs);
-            threadsTab?.classList.toggle('print-hidden', !showThreads);
-            threadsTab?.classList.toggle('print-show', showThreads);
-            cardTab?.classList.toggle('print-hidden', !showCard);
-            cardTab?.classList.toggle('print-show', showCard);
-            draftTab?.classList.toggle('print-hidden', !showDraft);
-            draftTab?.classList.toggle('print-show', showDraft);
-            nav?.classList.add('hidden');
-        }
-        function restoreAfterPrintV15() {
-            ['modal-specs-section', 'tab-threads', 'tab-card', 'tab-draft'].forEach(id => {
-                const el = document.getElementById(id);
-                el?.classList.remove('print-hidden', 'print-show');
+            const specs = [
+                { key: 'print-opt-specs', title: 'Ключевые показатели', sourceId: 'modal-specs-section' },
+                { key: 'print-opt-threads', title: '1. Состав нитей', sourceId: 'tab-threads' },
+                { key: 'print-opt-card', title: '2. Схема картона', sourceId: 'tab-card' },
+                { key: 'print-opt-draft', title: '3. Проборка галев', sourceId: 'tab-draft' }
+            ];
+
+            const selected = specs.filter(s => Boolean(document.getElementById(s.key)?.checked));
+            if (selected.length === 0) return;
+
+            selected.forEach((item, idx) => {
+                const src = document.getElementById(item.sourceId);
+                if (!src) return;
+
+                const sheet = document.createElement('section');
+                sheet.className = 'print-sheet';
+
+                const header = document.createElement('div');
+                header.className = 'print-sheet-header';
+                header.innerHTML = `
+                    <h2 class="print-sheet-title">${escapeHtml(codeText)} — ${escapeHtml(titleText)} • ${escapeHtml(item.title)}</h2>
+                    <span class="print-sheet-meta">${escapeHtml(reedText)} • Стр. ${idx + 1} из ${selected.length}</span>
+                `;
+                sheet.appendChild(header);
+
+                const clone = src.cloneNode(true);
+                clone.classList.remove('hidden', 'print-hidden');
+                clone.querySelectorAll('.hidden, .no-print').forEach(el => el.remove());
+                clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+                const draftMatrix = clone.querySelector('.schema-zoom-wrap') || clone.querySelector('#modal-draft-matrix');
+                if (draftMatrix) {
+                    draftMatrix.style.transform = 'none';
+                    draftMatrix.style.width = 'auto';
+                    draftMatrix.style.height = 'auto';
+                }
+
+                sheet.appendChild(clone);
+                host.appendChild(sheet);
             });
-            const nav = modalEl.querySelector('nav[aria-label="Вкладки карты"]')?.parentElement;
-            nav?.classList.remove('hidden');
-            const activeBtn = document.querySelector('.tab-btn.border-slate-900');
-            switchTab(activeBtn ? activeBtn.dataset.tab : 'threads');
         }
-        window.addEventListener('beforeprint', applyPrintSelectionV15);
-        window.addEventListener('afterprint', () => setTimeout(restoreAfterPrintV15, 100));
-        printBtn.onclick = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            applyPrintSelectionV15();
+
+        function clearPrintSheetsV28() {
+            const host = document.getElementById('print-pages-host');
+            if (host) host.innerHTML = '';
+        }
+
+        function triggerPrintV28(e) {
+            if (e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            buildPrintSheetsV28();
             window.print();
-            setTimeout(restoreAfterPrintV15, 600);
-        };
+            setTimeout(clearPrintSheetsV28, 1200);
+        }
+
+        window.addEventListener('beforeprint', buildPrintSheetsV28);
+        window.addEventListener('afterprint', () => setTimeout(clearPrintSheetsV28, 200));
+        printBtn.onclick = triggerPrintV28;
         handleSearch();
 
 
@@ -2548,6 +2589,7 @@
            ========================================================= */
         let modalHistoryDepth = 0;
         let isPoppingHistory = false;
+        let isTransitioningModals = false;
 
         function pushModalState(name) {
             try {
@@ -2556,7 +2598,7 @@
         }
 
         function popModalStateOnManualClose() {
-            if (isPoppingHistory) return;
+            if (isPoppingHistory || isTransitioningModals) return;
             if (modalHistoryDepth > 0) {
                 modalHistoryDepth--;
                 try { history.back(); } catch (_) {}
@@ -2599,12 +2641,11 @@
             isPoppingHistory = false;
         });
 
-        // Оборачиваем открытие/закрытие модалок просмотра и редактора
         const _origOpenModalForHistory = openModal;
         openModal = function(index) {
             const wasHidden = modalEl.classList.contains('hidden');
             _origOpenModalForHistory(index);
-            if (wasHidden && !modalEl.classList.contains('hidden')) {
+            if (wasHidden && !modalEl.classList.contains('hidden') && !isTransitioningModals) {
                 pushModalState('ribbon');
             }
         };
@@ -2619,9 +2660,16 @@
         const _origOpenEditorForHistory = openEditor;
         openEditor = function(index = null) {
             const wasHidden = editorModal.classList.contains('hidden');
-            _origOpenEditorForHistory(index);
+            const ribbonWasOpen = !modalEl.classList.contains('hidden');
+            if (ribbonWasOpen) isTransitioningModals = true;
+            try {
+                _origOpenEditorForHistory(index);
+            } finally {
+                isTransitioningModals = false;
+            }
             if (wasHidden && !editorModal.classList.contains('hidden')) {
-                pushModalState('editor');
+                if (!ribbonWasOpen) pushModalState('editor');
+                else if (modalHistoryDepth === 0) pushModalState('editor');
             }
         };
 
@@ -2632,7 +2680,6 @@
             if (wasOpen) popModalStateOnManualClose();
         };
 
-        // История версий и окно авторизации
         document.getElementById('history-btn')?.addEventListener('click', () => {
             const hm = document.getElementById('history-modal');
             if (hm && !hm.classList.contains('hidden')) pushModalState('history');
