@@ -1,284 +1,2952 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Menyoo</title>
-  <style>
-    :root {
-      --bg: #0b0d10;
-      --surface: #111419;
-      --surface-hover: #161a21;
-      --border: #232832;
-      --border-strong: #363e4d;
-      --text: #e6eaf0;
-      --muted: #8b95a5;
-      --accent: #f3f5f8;
-      --focus: #7c93b5;
-    }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="description" content="PWA-приложение технологических карт лент цеха ХБЛ с авторизацией и синхронизацией Firestore.">
+    <title>Технологические карты лент</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icon.svg" type="image/svg+xml">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @keyframes modalFadeIn {
+            from { opacity: 0; transform: scale(0.97) translateY(8px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .modal-animate {
+            animation: modalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        /* Красивые тонкие скроллбары для схемы проборки */
+        .schema-scroll::-webkit-scrollbar {
+            height: 8px;
+        }
+        .schema-scroll::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        .schema-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .schema-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Анимация уведомлений (toast) */
+        @keyframes toastSlideIn {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .toast-animate {
+            animation: toastSlideIn 0.22s ease-out forwards;
+        }
+        /* Стили для печати: каждый выбранный блок на отдельной странице */
+        #print-pages-host {
+            display: none;
+        }
+        @media print {
+            @page {
+                size: landscape;
+                margin: 8mm;
+            }
+            html, body {
+                width: 100% !important;
+                height: auto !important;
+                min-height: 0 !important;
+                max-height: none !important;
+                overflow: visible !important;
+                position: static !important;
+                background: #fff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            header, main, footer, #ribbon-modal, #editor-modal, #auth-modal, #history-modal, #import-preview-modal, #toast-container, #sw-update-banner, .no-print {
+                display: none !important;
+            }
+            #print-pages-host {
+                display: block !important;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #fff !important;
+            }
+            .print-sheet {
+                display: block !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+            .print-sheet:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+            .print-sheet-header {
+                display: flex !important;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                padding-bottom: 8px;
+                margin-bottom: 12px;
+                border-bottom: 1.5px solid #0f172a;
+            }
+            .print-sheet-title {
+                font-size: 16px;
+                font-weight: 700;
+                color: #0f172a;
+                margin: 0;
+            }
+            .print-sheet-meta {
+                font-size: 11px;
+                color: #475569;
+                white-space: nowrap;
+            }
+            .print-sheet .overflow-x-auto,
+            .print-sheet .schema-scroll {
+                overflow: visible !important;
+            }
+            .print-sheet table {
+                width: max-content;
+                max-width: 100%;
+                border-collapse: collapse;
+            }
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+    
+        .schema-zoom-wrap { transform-origin: top left; transition: transform 0.15s ease; }
+        .paint-active td { cursor: crosshair !important; }
 
-    * {
-      box-sizing: border-box;
-    }
+    
+        /* Модалки в мобильном и горизонтальном режиме раскрываются на весь экран (см. ниже) */
 
-    html, body {
-      margin: 0;
-      padding: 0;
-      min-height: 100%;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
 
-    .wrap {
-      max-width: 820px;
-      margin: 0 auto;
-      padding: 64px 24px 48px;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-
-    header {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 16px;
-      padding-bottom: 20px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .brand {
-      font-size: 20px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      margin: 0;
-    }
-
-    .host {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12px;
-      color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    main {
-      padding: 44px 0;
-    }
-
-    .section-label {
-      font-size: 11px;
-      font-weight: 500;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin: 0 0 18px;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
-    }
-
-    @media (max-width: 620px) {
-      .wrap {
-        padding: 36px 18px 32px;
-      }
-      header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 6px;
-      }
-      .grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .card {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 24px;
-      padding: 22px 24px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      text-decoration: none;
-      color: inherit;
-      transition: background-color 140ms ease, border-color 140ms ease;
-    }
-
-    .card:hover {
-      background: var(--surface-hover);
-      border-color: var(--border-strong);
-    }
-
-    .card:focus-visible {
-      outline: 2px solid var(--focus);
-      outline-offset: 2px;
-    }
-
-    .card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .card-title {
-      font-size: 16px;
-      font-weight: 600;
-      letter-spacing: 0.01em;
-      margin: 0;
-    }
-
-    .card-key {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 11px;
-      color: var(--muted);
-      border: 1px solid var(--border);
-      border-radius: 3px;
-      padding: 2px 6px;
-    }
-
-    .card-bottom {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding-top: 14px;
-      border-top: 1px solid var(--border);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .card-url {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .card-cta {
-      color: var(--accent);
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-
-    footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding-top: 18px;
-      border-top: 1px solid var(--border);
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .hint {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 11px;
-    }
-
-    @media (max-width: 620px) {
-      footer {
-        flex-direction: column;
-        align-items: flex-start;
-      }
-    }
-  </style>
+        /* Полноэкранные модалки на мобильных и в горизонтальном виде (низкая высота экрана) */
+        @media (max-width: 1023px), (max-height: 600px) {
+            #ribbon-modal,
+            #editor-modal,
+            #auth-modal {
+                padding: 0 !important;
+                align-items: stretch !important;
+                justify-content: stretch !important;
+            }
+            #print-area,
+            #editor-modal > div,
+            #auth-modal > div {
+                width: 100vw !important;
+                max-width: 100vw !important;
+                height: 100dvh !important;
+                max-height: 100dvh !important;
+                border-radius: 0 !important;
+                border: none !important;
+                margin: 0 !important;
+            }
+            #print-area,
+            #editor-modal > div {
+                overflow-y: auto !important;
+                overflow-x: hidden !important;
+                -webkit-overflow-scrolling: touch;
+            }
+            #auth-modal > div {
+                display: flex !important;
+                flex-direction: column !important;
+            }
+            #auth-modal > div > .p-5 {
+                overflow-y: auto !important;
+                flex: 1 1 auto !important;
+            }
+        }
+        /* Компактные отступы внутри полноэкранных окон в горизонтальном режиме */
+        @media (orientation: landscape) and (max-height: 540px) {
+            #ribbon-modal #print-area > div:first-child {
+                padding: 0.625rem 1rem !important;
+                gap: 0.5rem !important;
+            }
+            #editor-modal > div > div:first-child,
+            #editor-modal > div > div:last-child,
+            #auth-modal > div > div:first-child {
+                padding: 0.625rem 1rem !important;
+            }
+            #ribbon-modal #print-area > div:nth-child(2),
+            #editor-modal > div > div:nth-child(2) {
+                padding: 0.75rem 1rem !important;
+            }
+            #modal-title {
+                font-size: 1.05rem !important;
+                line-height: 1.25rem !important;
+            }
+        }
+    </style>
 </head>
-<body>
-  <div class="wrap">
-    <header>
-      <h1 class="brand">Menyoo</h1>
-      <span class="host">gehr-pro.github.io/-/</span>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans antialiased">
+    <div id="print-pages-host" aria-hidden="true"></div>
+
+    <div id="sw-update-banner" class="hidden fixed top-3 left-1/2 -translate-x-1/2 z-[70] bg-slate-900 text-white border border-slate-700 shadow-xl rounded-2xl px-4 py-2.5 flex items-center gap-3 text-xs sm:text-sm no-print">
+        <span>Доступна новая версия приложения</span>
+        <button id="sw-reload-btn" type="button" class="px-3 py-1 rounded-lg bg-blue-500 hover:bg-blue-400 text-slate-950 font-semibold">Обновить</button>
+    </div>
+
+    <!-- Шапка сайта -->
+    <header class="bg-white border-b border-slate-200 relative z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+            <div class="flex flex-col gap-3">
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                    <!-- Логотип и название -->
+                    <div class="flex items-center gap-3 shrink-0">
+                        <div class="w-10 h-10 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-sm shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight leading-tight">Технологические карты лент</h1>
+                            <p class="text-xs text-slate-500 font-medium">Цех ХБЛ • Производственная документация</p>
+                        </div>
+                    </div>
+
+                    <!-- Кнопки управления и аккаунт -->
+                    <div class="flex items-center gap-2 flex-wrap min-w-0 max-w-full lg:justify-end">
+                        <div id="auth-controls" class="flex items-center gap-1.5 flex-wrap min-w-0 max-w-full">
+                            <span id="auth-badge" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+                                <span id="auth-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+                                <span id="auth-user-label" class="max-w-[110px] sm:max-w-[200px] truncate">Гость</span>
+                                <span id="auth-role-badge" class="ml-0.5 px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px] font-bold uppercase shrink-0">viewer</span>
+                            </span>
+                            <button
+                                id="auth-open-btn"
+                                type="button"
+                                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
+                            >
+                                Войти
+                            </button>
+                            <button
+                                id="auth-logout-btn"
+                                type="button"
+                                class="hidden px-2.5 py-2 rounded-xl bg-white hover:bg-red-50 text-red-700 border border-slate-200 hover:border-red-200 text-xs font-semibold transition-colors whitespace-nowrap"
+                                title="Выйти из аккаунта"
+                            >
+                                Выйти
+                            </button>
+                            <button
+                                id="pwa-install-btn"
+                                type="button"
+                                class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors whitespace-nowrap"
+                            >
+                                Установить
+                            </button>
+                        </div>
+                        <button
+                            id="create-card-btn"
+                            type="button"
+                            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors shadow-xs whitespace-nowrap"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                            </svg>
+                            <span>Создать карту</span>
+                        </button>
+                        <div class="hidden sm:flex items-center gap-2 flex-wrap">
+                            <button
+                                id="export-json-btn"
+                                type="button"
+                                class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
+                                title="Скачать базу всех карт в формате JSON"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+                                </svg>
+                                <span>Экспорт JSON</span>
+                            </button>
+                            <button
+                                id="export-csv-btn"
+                                type="button"
+                                class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
+                                title="Выгрузить сводку и нити в CSV (открывается в Excel)"
+                                aria-label="Экспорт CSV/Excel"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18M10 3v18M6 3h12a3 3 0 013 3v12a3 3 0 01-3 3H6a3 3 0 01-3-3V6a3 3 0 013-3z" />
+                                </svg>
+                                <span>CSV/Excel</span>
+                            </button>
+                            <button
+                                id="import-json-btn"
+                                type="button"
+                                class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
+                                title="Загрузить базу карт из JSON-файла"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12" />
+                                </svg>
+                                <span>Импорт JSON</span>
+                            </button>
+                        </div>
+                        <div class="relative sm:hidden">
+                            <button id="more-actions-btn" type="button" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-medium">
+                                <span>Ещё</span>
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div id="more-actions-menu" class="hidden absolute right-0 mt-1.5 w-48 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50">
+                                <button id="m-export-json-btn" type="button" class="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Экспорт JSON</button>
+                                <button id="m-export-csv-btn" type="button" class="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Экспорт CSV/Excel</button>
+                                <button id="m-import-json-btn" type="button" class="w-full text-left px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Импорт JSON</button>
+                            </div>
+                        </div>
+                        <input type="file" id="import-json-input" accept=".json,application/json" class="hidden">
+                    </div>
+                </div>
+
+                <!-- Вторая строка: полноширинное поле поиска без наложений -->
+                <div class="relative w-full">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </div>
+                    <input type="text" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;">
+                    <input
+                        type="search"
+                        id="search-input"
+                        name="q_ribbon_filter_x"
+                        autocomplete="new-password"
+                        autocorrect="off"
+                        autocapitalize="off"
+                        spellcheck="false"
+                        readonly
+                        placeholder="Поиск по названию, берду, сырью..."
+                        class="w-full pl-9 pr-8 py-2 bg-slate-100 hover:bg-slate-200/70 focus:bg-white border border-transparent focus:border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 outline-none transition-all focus:ring-4 focus:ring-slate-900/5"
+                    >
+                    <button
+                        id="clear-search"
+                        class="hidden absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-600"
+                        aria-label="Очистить поиск"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
     </header>
 
-    <main>
-      <p class="section-label">Проекты</p>
-      <div class="grid">
-        <a class="card" href="https://gehr-pro.github.io/-/Calendar/" data-shortcut="1">
-          <div class="card-top">
-            <h2 class="card-title">Calendar</h2>
-            <span class="card-key">1</span>
-          </div>
-          <div class="card-bottom">
-            <span class="card-url">/-/Calendar/</span>
-            <span class="card-cta">Открыть -&gt;</span>
-          </div>
-        </a>
+    <!-- Основной контент -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 no-print">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+            <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 mr-1">Каталог лент</h2>
+                <button type="button" data-filter="all" class="filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 text-white">Все</button>
+                <button type="button" data-filter="reed40" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">Бердо № 40</button>
+                <button type="button" data-filter="reed60" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">Бердо № 60</button>
+                <button type="button" data-filter="approved" class="filter-chip px-2.5 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">Утверждённые</button>
+            </div>
+            <div class="flex items-center gap-1.5 ml-auto">
+                    <label for="sort-select" class="text-xs font-medium text-slate-500 whitespace-nowrap">Сортировка:</label>
+                    <select id="sort-select" class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 outline-none focus:border-slate-900">
+                        <option value="name-asc" selected>Название (А–Я)</option>
+                        <option value="name-desc">Название (Я–А)</option>
+                        <option value="width-asc">Ширина (по возрастанию)</option>
+                        <option value="width-desc">Ширина (по убыванию)</option>
+                    </select>
+                </div>
+            <span id="results-count" class="text-xs font-medium text-slate-600 bg-slate-200/80 px-3 py-1 rounded-full self-start sm:self-auto">
+                Найдено: 0
+            </span>
+        </div>
 
-        <a class="card" href="https://gehr-pro.github.io/-/service/" data-shortcut="2">
-          <div class="card-top">
-            <h2 class="card-title">Service</h2>
-            <span class="card-key">2</span>
-          </div>
-          <div class="card-bottom">
-            <span class="card-url">/-/service/</span>
-            <span class="card-cta">Открыть -&gt;</span>
-          </div>
-        </a>
+        <!-- Сетка карточек лент -->
+        <div id="ribbons-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 min-w-0">
+            <!-- Генерируется через JS -->
+        </div>
 
-        <a class="card" href="https://gehr-pro.github.io/-/BlockBlast/" data-shortcut="3">
-          <div class="card-top">
-            <h2 class="card-title">BlockBlast</h2>
-            <span class="card-key">3</span>
-          </div>
-          <div class="card-bottom">
-            <span class="card-url">/-/BlockBlast/</span>
-            <span class="card-cta">Открыть -&gt;</span>
-          </div>
-        </a>
-
-        <a class="card" href="https://gehr-pro.github.io/-/Otsechka/" data-shortcut="4">
-          <div class="card-top">
-            <h2 class="card-title">Otsechka</h2>
-            <span class="card-key">4</span>
-          </div>
-          <div class="card-bottom">
-            <span class="card-url">/-/Otsechka/</span>
-            <span class="card-cta">Открыть -&gt;</span>
-          </div>
-        </a>
-
-        <a class="card" href="https://gehr-pro.github.io/-/Cardboard/" data-shortcut="5">
-          <div class="card-top">
-            <h2 class="card-title">Cardboard</h2>
-            <span class="card-key">5</span>
-          </div>
-          <div class="card-bottom">
-            <span class="card-url">/-/Cardboard/</span>
-            <span class="card-cta">Открыть -&gt;</span>
-          </div>
-        </a>
-      </div>
+        <!-- Состояние "Ничего не найдено" -->
+        <div id="empty-state" class="hidden flex-col items-center justify-center py-16 text-center bg-white border border-slate-200 border-dashed rounded-2xl">
+            <div class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+            </div>
+            <h3 class="text-base font-semibold text-slate-900">Ленты не найдены</h3>
+            <p class="text-sm text-slate-500 mt-1">Попробуйте изменить запрос (например: 25, № 60 или 50х4)</p>
+        </div>
     </main>
 
-    <footer>
-      <span>Навигационный хаб</span>
-      <span class="hint">Клавиши: 1 — Calendar, 2 — Service, 3 — BlockBlast, 4 — Otsechka, 5 — Cardboard</span>
+    <!-- Футер -->
+    <footer class="bg-white border-t border-slate-200 mt-auto py-5 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+            <span>Технологические карты лент • <span id="sync-status-text">Локальный режим</span> • <span id="queue-status-text">Очередь: 0</span></span>
+            <span>Цех ХБЛ • Актуальная база</span>
+        </div>
     </footer>
-  </div>
 
-  <script>
-    document.addEventListener("keydown", function (event) {
-      var tag = event.target && event.target.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.metaKey || event.ctrlKey || event.altKey) {
-        return;
-      }
-      var link = document.querySelector('[data-shortcut="' + event.key + '"]');
-      if (link && link.href) {
-        window.location.href = link.href;
-      }
-    });
-  </script>
+    <!-- =========================================================
+         МОДАЛЬНОЕ ОКНО ПРОСМОТРА КАРТЫ
+         ========================================================= -->
+    <div
+        id="ribbon-modal"
+        class="hidden fixed inset-0 z-40 flex items-center justify-center p-3.5 sm:p-6 bg-slate-900/50 backdrop-blur-xs overflow-y-auto overflow-x-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+    >
+        <div
+            id="print-area"
+            class="modal-animate relative w-full max-w-5xl min-w-0 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-y-auto overflow-x-hidden my-auto max-h-[92vh] block"
+        >
+            <!-- Шапка модального окна -->
+            <div class="flex flex-col gap-3 px-4 sm:px-6 py-4 border-b border-slate-200 bg-slate-50/80">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span id="modal-code-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-slate-900 text-white tracking-wide"></span>
+                            <span id="modal-reed-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200"></span>
+                            <span id="modal-sync-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">Локально</span>
+                        </div>
+                        <h2 id="modal-title" class="text-lg sm:text-2xl font-bold text-slate-900 mt-1.5 break-words"></h2>
+                    </div>
+                    <button
+                        id="close-modal-btn"
+                        type="button"
+                        class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 text-slate-500 hover:text-slate-900 border border-slate-200 flex items-center justify-center transition-colors shrink-0"
+                        aria-label="Закрыть окно"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Кнопки действий -->
+                <div class="flex items-center gap-2 flex-wrap no-print">
+                    <button
+                        id="history-btn"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 text-xs sm:text-sm font-medium transition-colors"
+                        title="История версий карты"
+                    >
+                        <span>История</span>
+                    </button>
+                    <button
+                        id="edit-btn" 
+                        type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 text-xs sm:text-sm font-medium transition-colors"
+                        title="Редактировать карту"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                        <span>Редактировать</span>
+                    </button>
+                    <button
+                        id="duplicate-btn"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 text-xs sm:text-sm font-medium transition-colors"
+                        title="Создать копию карты"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                        </svg>
+                        <span class="hidden md:inline">Дублировать</span>
+                    </button>
+                    <button
+                        id="delete-btn"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs sm:text-sm font-medium transition-colors"
+                        title="Удалить карту"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                        <span class="hidden md:inline">Удалить</span>
+                    </button>
+                    <div class="inline-flex items-center gap-2 text-xs text-slate-600 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 select-none" title="Выберите блоки для печати">
+                        <label class="inline-flex items-center gap-1 cursor-pointer">
+                            <input id="print-opt-specs" type="checkbox" checked class="rounded border-slate-300">
+                            <span>Показатели</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1 cursor-pointer">
+                            <input id="print-opt-threads" type="checkbox" class="rounded border-slate-300">
+                            <span>Состав нитей</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1 cursor-pointer">
+                            <input id="print-opt-card" type="checkbox" checked class="rounded border-slate-300">
+                            <span>Картон</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1 cursor-pointer">
+                            <input id="print-opt-draft" type="checkbox" checked class="rounded border-slate-300">
+                            <span>Проборка</span>
+                        </label>
+                    </div>
+                    <button
+                        id="print-btn"
+                        type="button"
+                        class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-medium transition-colors shadow-xs"
+                        title="Распечатать всю технологическую карту"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                        </svg>
+                        <span>Печать карты</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Тело модального окна (прокручивается вместе с шапкой) -->
+            <div class="p-5 sm:p-6 space-y-6">
+                <!-- Ключевые показатели -->
+                <div id="modal-specs-section">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">Ключевые показатели</h3>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" id="modal-specs"></div>
+                </div>
+
+                <!-- Навигация по вкладкам -->
+                <div class="border-b border-slate-200 no-print">
+                    <nav class="flex gap-6 overflow-x-auto" aria-label="Вкладки карты">
+                        <button type="button" data-tab="threads" class="tab-btn pb-3 text-sm font-semibold border-b-2 border-slate-900 text-slate-900 transition-colors whitespace-nowrap">
+                            Состав нитей
+                        </button>
+                        <button type="button" data-tab="card" class="tab-btn pb-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-colors whitespace-nowrap">
+                            Схема картона
+                        </button>
+                        <button type="button" data-tab="draft" class="tab-btn pb-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition-colors whitespace-nowrap">
+                            Проборка галев
+                        </button>
+                    </nav>
+                </div>
+
+                <!-- Вкладка 1: Состав нитей -->
+                <div id="tab-threads" class="tab-panel">
+                    <h3 class="hidden print-only-block text-sm font-bold text-slate-900 mb-2">1. Состав нитей</h3>
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs uppercase tracking-wider">
+                                    <th class="py-3 px-4 font-semibold">Вид нити</th>
+                                    <th class="py-3 px-4 font-semibold">Назначение нити</th>
+                                    <th class="py-3 px-4 font-semibold">Кол-во / плотность</th>
+                                    <th class="py-3 px-4 font-semibold">Линейная плотность (текс)</th>
+                                    <th class="py-3 px-4 font-semibold">Манера снования</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modal-threads-body" class="divide-y divide-slate-200 bg-white"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Вкладка 2: Схема картона -->
+                <div id="tab-card" class="tab-panel hidden">
+                    <h3 class="hidden print-only-block text-sm font-bold text-slate-900 mb-2">2. Схема картона</h3>
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center gap-8">
+                        <div id="modal-card-matrix" class="inline-block"></div>
+                        <div class="space-y-3 text-sm text-slate-700">
+                            <h4 class="font-semibold text-slate-900">Условные обозначения</h4>
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-6 h-6 bg-slate-900 border border-slate-900 rounded-xs inline-block shrink-0"></span>
+                                <span>Подъем ремизы</span>
+                            </div>
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-6 h-6 bg-white border border-slate-300 rounded-xs inline-block shrink-0"></span>
+                                <span>Опускание ремизы</span>
+                            </div>
+                            <p class="text-xs text-slate-500 pt-2 max-w-xs">
+                                Слева указаны номера рядов (сверху вниз), снизу — номера ремиз.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Вкладка 3: Проборка галев -->
+                <div id="tab-draft" class="tab-panel hidden">
+                    <h3 class="hidden print-only-block text-sm font-bold text-slate-900 mb-2">3. Проборка галев</h3>
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
+                        <div id="modal-draft-note" class="text-sm font-medium text-slate-700 hidden"></div>
+
+                        <!-- Легенда цветов -->
+                        <div class="flex flex-wrap items-center gap-4 text-xs font-medium text-slate-600">
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-5 h-5 rounded-xs bg-blue-100 border border-blue-300 text-blue-800 flex items-center justify-center font-bold">о</span>
+                                Основа / фон
+                            </span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-5 h-5 rounded-xs bg-amber-100 border border-amber-300 text-amber-800 flex items-center justify-center font-bold">н</span>
+                                Наполнение
+                            </span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-5 h-5 rounded-xs bg-emerald-100 border border-emerald-300 text-emerald-800 flex items-center justify-center font-bold">п</span>
+                                Прошивные
+                            </span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-5 h-5 rounded-xs bg-slate-800 border border-slate-900 inline-block"></span>
+                                Заливка (●)
+                            </span>
+                            <span class="inline-flex items-center gap-1.5">
+                                <span class="w-5 h-5 rounded-xs bg-slate-800 border border-slate-900 text-white flex items-center justify-center font-bold text-[10px]">о</span>
+                                Основа + заливка
+                            </span>
+                        </div>
+
+                        <!-- Матрица проборки -->
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div id="thread-audit-badge" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-medium text-slate-700"></div>
+                            <div class="flex items-center gap-1">
+                                <span class="text-slate-500 mr-1">Масштаб:</span>
+                                <button type="button" data-zoom="0.75" class="zoom-btn px-2 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-100">75%</button>
+                                <button type="button" data-zoom="1" class="zoom-btn px-2 py-0.5 rounded border border-slate-900 bg-slate-900 text-white">100%</button>
+                                <button type="button" data-zoom="1.25" class="zoom-btn px-2 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-100">125%</button>
+                            </div>
+                        </div>
+                        <div id="modal-draft-scroll" class="schema-scroll overflow-x-auto pb-2"><div id="modal-draft-sizer" class="inline-block"><div id="modal-draft-matrix" class="inline-block"></div></div></div>
+
+                        <!-- Подписи разработчика и утвердившего -->
+                        <div id="modal-signatures" class="pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+    <div id="history-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs no-print">
+        <div class="modal-animate w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">История версий карты</h3>
+                    <p class="text-xs text-slate-500">Локальные снимки и ревизии для быстрого отката</p>
+                </div>
+                <button id="close-history-btn" type="button" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500">✕</button>
+            </div>
+            <div id="history-list" class="p-5 overflow-y-auto space-y-2.5 text-sm"></div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         МОДАЛЬНОЕ ОКНО РЕДАКТОРА (СОЗДАНИЕ / РЕДАКТИРОВАНИЕ)
+         ========================================================= -->
+    <div
+        id="editor-modal"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-3.5 sm:p-6 bg-slate-900/60 backdrop-blur-xs overflow-y-auto no-print"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="editor-title"
+    >
+        <div class="modal-animate w-full max-w-6xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-y-auto overflow-x-hidden my-auto max-h-[94vh] block">
+            <!-- Шапка редактора -->
+            <div class="flex items-center justify-between gap-4 px-5 sm:px-6 py-4 border-b border-slate-200 bg-slate-50">
+                <div>
+                    <h2 id="editor-title" class="text-lg sm:text-xl font-bold text-slate-900">Создание новой карты</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Заполните характеристики, состав нитей и настройте схемы кликами по клеткам</p>
+                </div>
+                <button
+                    id="close-editor-btn"
+                    type="button"
+                    class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 text-slate-500 hover:text-slate-900 border border-slate-200 flex items-center justify-center transition-colors shrink-0"
+                    aria-label="Закрыть редактор"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Тело редактора (прокручивается вместе с шапкой и футером) -->
+            <div class="p-5 sm:p-6 space-y-6">
+                <!-- Ошибка валидации -->
+                <div id="editor-error" class="hidden rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 font-medium"></div>
+
+                <!-- Блок 1: Основные поля -->
+                <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+                    <h3 class="text-sm font-bold text-slate-900">1. Основные характеристики</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Код / название ленты *</label>
+                            <input id="f-id" type="text" placeholder="ЛРЛ-25-бч-4" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 outline-none">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Полное наименование</label>
+                            <input id="f-fullName" type="text" placeholder="Лента х/б ЛРЛ-25-бч-4" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Номер берда</label>
+                            <input id="f-reed" type="text" placeholder="№ 40" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Ширина суровой ленты</label>
+                            <input id="f-rawWidth" type="text" placeholder="25,5 ± 1 мм" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Ширина готовой ленты</label>
+                            <input id="f-finishedWidth" type="text" placeholder="25 ± 1 мм" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Расход: Основа (г/м)</label>
+                            <input id="f-consWarp" type="text" placeholder="24,82 г/м" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Расход: Уток (г/м)</label>
+                            <input id="f-consWeft" type="text" placeholder="1,98 г/м" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 outline-none">
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Разработал</label>
+                            <input id="f-developedBy" type="text" placeholder="Мастер цеха ХБЛ С.А.Гусев" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 outline-none">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Утвердил</label>
+                            <input id="f-approvedBy" type="text" placeholder="Главный технолог Е.В. Рачкова" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 outline-none">
+                        </div>
+
+                        <div class="sm:col-span-2 lg:col-span-4">
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Примечание по проборке галев</label>
+                            <input id="f-draftNote" type="text" placeholder="Например: Проборка рядовая на 7 ремиз, 1 нить в галево" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:border-slate-900 focus:ring-2 focus:ring-slate-900/10 outline-none">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Блок 2: Таблица нитей -->
+                <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <h3 class="text-sm font-bold text-slate-900">2. Состав нитей</h3>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <select id="template-select" class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-700">
+                                <option value="">Шаблон карты...</option>
+                                <option value="lrl25">ЛРЛ-25 (7 ремиз, бердо №40)</option>
+                                <option value="lrto20">ЛРТо-20 (8 ремиз, бердо №60)</option>
+                                <option value="blank4">Пустой 4 ремизы</option>
+                            </select>
+                            <button id="apply-template-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-semibold text-slate-800">Применить</button>
+                            <button
+                                id="add-thread-row-btn" 
+                            type="button"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-xs font-semibold text-slate-800 transition-colors"
+                        >
+                            + Добавить строку
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl bg-white">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr class="bg-slate-100 border-b border-slate-200 text-slate-600 text-xs">
+                                    <th class="py-2.5 px-3 font-semibold w-28">Вид нити</th>
+                                    <th class="py-2.5 px-3 font-semibold">Назначение</th>
+                                    <th class="py-2.5 px-3 font-semibold w-36">Кол-во / плотн.</th>
+                                    <th class="py-2.5 px-3 font-semibold">Линейная плотность</th>
+                                    <th class="py-2.5 px-3 font-semibold">Манера снования</th>
+                                    <th class="py-2.5 px-2 w-10"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="editor-threads-body" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- Блок 3: Редактор схемы картона -->
+                <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">3. Схема картона</h3>
+                            <p class="text-xs text-slate-500">Нажимайте на клетки, чтобы переключать подъем / опускание ремизы</p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap text-xs">
+                            <label class="flex items-center gap-1.5 font-medium text-slate-600">
+                                Рядов:
+                                <input id="card-rows-input" type="number" min="1" max="32" class="w-16 px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-center font-semibold">
+                            </label>
+                            <label class="flex items-center gap-1.5 font-medium text-slate-600">
+                                Ремиз:
+                                <input id="card-cols-input" type="number" min="1" max="24" class="w-16 px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-center font-semibold">
+                            </label>
+                            <button id="apply-card-size-btn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold transition-colors">
+                                Применить размер
+                            </button>
+                        </div>
+                    </div>
+                    <div id="editor-card-matrix" class="schema-scroll overflow-x-auto pb-2"></div>
+                </section>
+
+                <!-- Блок 4: Редактор проборки галев -->
+                <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">4. Проборка галев</h3>
+                            <p class="text-xs text-slate-500">Выберите кисть и кликайте по клеткам. Верхнюю строку (в зуб) можно менять прямо в ячейках.</p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap text-xs">
+                            <label class="flex items-center gap-1.5 font-medium text-slate-600">
+                                Ремиз:
+                                <input id="draft-harnesses-input" type="number" min="1" max="24" class="w-14 px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-center font-semibold">
+                            </label>
+                            <label class="flex items-center gap-1.5 font-medium text-slate-600">
+                                Столбцов:
+                                <input id="draft-cols-input" type="number" min="1" max="80" class="w-14 px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-center font-semibold">
+                            </label>
+                            <button id="apply-draft-size-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold transition-colors">
+                                Применить
+                            </button>
+                            <button id="draft-add-col-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-semibold">
+                                + столбец
+                            </button>
+                            <button id="draft-del-col-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-semibold">
+                                − столбец
+                            </button>
+                            <button id="draft-dup-zone-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-semibold">
+                                ×2 раппорт
+                            </button>
+                            <button id="draft-mirror-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-semibold">
+                                Зеркало
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Панель кистей -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-semibold text-slate-500 mr-1">Кисть:</span>
+                        <button type="button" data-brush="о" class="brush-btn px-3 py-1.5 rounded-lg border text-xs font-bold transition-all bg-blue-100 text-blue-900 border-blue-300">
+                            о (фон)
+                        </button>
+                        <button type="button" data-brush="н" class="brush-btn px-3 py-1.5 rounded-lg border text-xs font-bold transition-all bg-amber-100 text-amber-900 border-amber-300">
+                            н (наполнение)
+                        </button>
+                        <button type="button" data-brush="п" class="brush-btn px-3 py-1.5 rounded-lg border text-xs font-bold transition-all bg-emerald-100 text-emerald-900 border-emerald-300">
+                            п (прошивная)
+                        </button>
+                        <button type="button" data-brush="●" class="brush-btn px-3 py-1.5 rounded-lg border text-xs font-bold transition-all bg-slate-800 text-white border-slate-900">
+                            ● (заливка)
+                        </button>
+                        <button type="button" data-brush="о●" class="brush-btn px-3 py-1.5 rounded-lg border text-xs font-bold transition-all bg-slate-800 text-white border-slate-900">
+                            о● (фон+заливка)
+                        </button>
+                        <button type="button" data-brush="" class="brush-btn px-3 py-1.5 rounded-lg border text-xs font-bold transition-all bg-white text-slate-700 border-slate-300">
+                            Пусто (стереть)
+                        </button>
+                    </div>
+
+                    <!-- Сетка проборки в редакторе -->
+                    <div id="editor-draft-matrix" class="schema-scroll overflow-x-auto pb-2"></div>
+
+                    <!-- Редактор зон под схемой -->
+                    <div class="pt-3 border-t border-slate-200 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-semibold text-slate-700">Подписи зон (название и количество столбцов)</span>
+                            <button id="add-zone-btn" type="button" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800">
+                                + Добавить зону
+                            </button>
+                        </div>
+                        <div id="editor-zones-list" class="space-y-2"></div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Футер редактора -->
+            <div class="flex items-center justify-end gap-3 px-5 sm:px-6 py-4 border-t border-slate-200 bg-slate-50">
+                <button
+                    id="cancel-editor-btn"
+                    type="button"
+                    class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-sm font-semibold transition-colors"
+                >
+                    Отмена
+                </button>
+                <button
+                    id="save-card-btn"
+                    type="button"
+                    class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors shadow-xs"
+                >
+                    Сохранить карту
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+        <div id="import-preview-modal" class="hidden fixed inset-0 z-[65] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs no-print">
+        <div class="modal-animate w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50">
+                <h3 class="text-base font-bold text-slate-900">Предпросмотр импорта JSON</h3>
+                <button id="close-import-preview-btn" type="button" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-500">✕</button>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+                <p id="import-preview-summary" class="text-slate-700 font-medium"></p>
+                <div class="flex flex-col gap-2">
+                    <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+                        <input type="radio" name="import-mode" value="merge" checked>
+                        <span>Объединить по коду (обновить существующие, добавить новые)</span>
+                    </label>
+                    <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 cursor-pointer">
+                        <input type="radio" name="import-mode" value="replace">
+                        <span>Полностью заменить текущую базу</span>
+                    </label>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button id="cancel-import-btn" type="button" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-semibold">Отмена</button>
+                    <button id="confirm-import-btn" type="button" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-semibold">Импортировать</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 no-print pointer-events-none"></div>
+
+    <div
+        id="auth-modal"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs no-print"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="auth-modal-title"
+    >
+        <div class="modal-animate w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[96dvh]">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50">
+                <div>
+                    <h2 id="auth-modal-title" class="text-lg font-bold text-slate-900">Вход в облачную базу</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Firebase Auth + Cloud Firestore (cardboard-xbl)</p>
+                </div>
+                <button id="close-auth-btn" type="button" class="w-8 h-8 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500">✕</button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div id="auth-error" class="hidden rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium px-3.5 py-2.5"></div>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Email</label>
+                        <input id="auth-email" type="email" placeholder="user@example.com" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm outline-none focus:border-slate-900">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Пароль</label>
+                        <input id="auth-password" type="password" placeholder="••••••••" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm outline-none focus:border-slate-900">
+                    </div>
+                </div>
+                <div class="flex flex-col gap-2 pt-1">
+                    <button id="auth-login-email-btn" type="button" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors">
+                        Войти по Email и паролю
+                    </button>
+                    <button id="auth-register-email-btn" type="button" class="w-full py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-sm font-semibold transition-colors">
+                        Зарегистрировать аккаунт
+                    </button>
+                    <button id="auth-google-btn" type="button" class="w-full py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-sm font-semibold transition-colors">
+                        Войти через Google
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'ribbon_tech_cards_v2';
+        const defaultRibbonsData = [
+            {
+                id: "ЛРЛ-25-бч-4",
+                fullName: "Лента х/б ЛРЛ-25-бч-4",
+                rawWidth: "25,5 ± 1 мм",
+                finishedWidth: "25 ± 1 мм",
+                reed: "№ 40",
+                consumptionWarp: "",
+                consumptionWeft: "",
+                threads: [
+                    { type: "Основа", purpose: "Фон", count: "58", tex: "50х4 текс", warping: "1 навой 58 нитей" },
+                    { type: "Основа", purpose: "Наполнение", count: "28", tex: "50х4 текс", warping: "1 навой 28 нитей" },
+                    { type: "Основа", purpose: "Прошивные", count: "14", tex: "50х4 текс", warping: "1 навой 14 нитей" },
+                    { type: "Основа", purpose: "Закрайка", count: "1", tex: "п/э 33,4 НКРЧ хаки", warping: "—" },
+                    { type: "Уток", purpose: "—", count: "6.5 (н/см)", tex: "50х2 текс", warping: "—" }
+                ],
+                card: {
+                    rows: [
+                        [1, 0, 0, 0, 0, 1, 0], // Ряд 8
+                        [0, 1, 0, 1, 1, 1, 1], // Ряд 7
+                        [1, 1, 0, 0, 0, 0, 0], // Ряд 6
+                        [0, 1, 1, 1, 1, 1, 0], // Ряд 5
+                        [1, 0, 0, 0, 0, 1, 0], // Ряд 4
+                        [0, 1, 0, 1, 1, 1, 1], // Ряд 3
+                        [1, 1, 0, 0, 0, 0, 0], // Ряд 2
+                        [0, 1, 1, 1, 1, 1, 0]  // Ряд 1
+                    ]
+                },
+                draft: {
+                    note: "Проборка рядовая на 7 ремиз, 1 нить в галево",
+                    sideLabels: { row: 7, left: "рапира", right: "игла" },
+                    harnesses: [7, 6, 5, 4, 3, 2, 1],
+                    top: [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+                    cells: {
+                        7: { 2: 'о', 9: 'о', 16: 'о' },
+                        6: { 0: 'о', 3: 'о', 10: 'о', 17: 'о' },
+                        5: { 4: 'н', 11: 'н', 18: 'н' },
+                        4: { 5: 'н', 12: 'н', 19: 'н' },
+                        3: { 6: 'о', 13: 'о', 20: 'о' },
+                        2: { 1: 'о', 7: 'о', 14: 'о', 21: 'о' },
+                        1: { 8: 'п', 15: 'п', 22: 'п' }
+                    },
+                    zones: [
+                        { label: "Основной раппорт 12 раз", span: 23, highlight: true }
+                    ]
+                },
+                developedBy: "Мастер цеха ХБЛ С.А.Гусев",
+                approvedBy: ""
+            },
+            {
+                id: "ЛРТо-20-ч",
+                fullName: "Лента х/б ЛРТо-20-ч",
+                rawWidth: "20 ± 1 мм",
+                finishedWidth: "20 ± 1 мм",
+                reed: "№ 60",
+                consumptionWarp: "24,82 г/м",
+                consumptionWeft: "1,98 г/м",
+                threads: [
+                    { type: "Основа", purpose: "Фон", count: "78", tex: "50х4 текс", warping: "1 навой 46 нитей, 1 навой 32 нити" },
+                    { type: "Основа", purpose: "Наполнение", count: "18", tex: "50х4 текс", warping: "1 навой 18 нитей" },
+                    { type: "Основа", purpose: "Прошивные", count: "9", tex: "50х4 текс", warping: "1 навой 9 нитей" },
+                    { type: "Уток", purpose: "—", count: "6.5 (н/см)", tex: "50х2 текс", warping: "—" }
+                ],
+                card: {
+                    rows: [
+                        [1, 0, 0, 0, 0, 0, 1, 0], // Ряд 4
+                        [1, 1, 0, 1, 1, 1, 1, 1], // Ряд 3
+                        [0, 1, 0, 0, 0, 0, 0, 0], // Ряд 2
+                        [0, 1, 1, 1, 1, 1, 1, 0]  // Ряд 1
+                    ]
+                },
+                draft: {
+                    note: "",
+                    sideLabels: null,
+                    harnesses: [8, 7, 6, 5, 4, 3, 2, 1],
+                    top: [1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,0,1,1,2,2,1,2,1,1,1,1,1,1,1,1,1,1,1,1,1],
+                    cells: {
+                        8: { 1: 'о', 7: 'о', 13: '●', 21: 'о●', 29: 'о', 33: 'о' },
+                        7: { 3: 'о', 6: 'о', 14: '●', 22: 'о', 28: 'о', 32: 'о' },
+                        6: {},
+                        5: { 8: 'н', 16: 'н', 23: 'н' },
+                        4: { 9: 'н', 17: 'н', 24: 'н' },
+                        3: { 0: 'о', 5: 'о', 10: 'о', 18: '●', 25: 'о', 31: 'о' },
+                        2: { 2: 'о', 4: 'о', 11: 'о', 19: '●', 26: 'о', 30: 'о', 34: 'о' },
+                        1: { 12: 'п', 20: 'п', 27: 'п' }
+                    },
+                    zones: [
+                        { label: "Левая кромка", span: 13, highlight: false },
+                        { label: "Основной раппорт 7 раз", span: 8, highlight: true },
+                        { label: "Правая кромка", span: 14, highlight: false }
+                    ]
+                },
+                developedBy: "Мастер-технолог цеха ХБЛ С.А.Гусев",
+                approvedBy: "Главный технолог Е.В. Рачкова"
+            },
+            {
+                id: "ЛРТо-25-ч",
+                fullName: "Лента х/б ЛРТо-25-ч",
+                rawWidth: "25 ± 1 мм",
+                finishedWidth: "25 ± 1 мм",
+                reed: "№ 60",
+                consumptionWarp: "24,64 г/м",
+                consumptionWeft: "1,79 г/м",
+                threads: [
+                    { type: "Основа", purpose: "Фон", count: "92", tex: "50х4 текс", warping: "2 навоя по 46 нитей" },
+                    { type: "Основа", purpose: "Наполнение", count: "32", tex: "50х4 текс", warping: "1 навой 32 нити" },
+                    { type: "Основа", purpose: "Прошивные", count: "9", tex: "50х4 текс", warping: "1 навой 9 нитей" },
+                    { type: "Уток", purpose: "—", count: "6.5 (н/см)", tex: "50х2 текс", warping: "—" }
+                ],
+                card: {
+                    rows: [
+                        [1, 0, 0, 0, 0, 0, 1, 0], // Ряд 4
+                        [1, 1, 0, 1, 1, 1, 1, 1], // Ряд 3
+                        [0, 1, 0, 0, 0, 0, 0, 0], // Ряд 2
+                        [0, 1, 1, 1, 1, 1, 1, 0]  // Ряд 1
+                    ]
+                },
+                draft: {
+                    note: "",
+                    sideLabels: null,
+                    harnesses: [8, 7, 6, 5, 4, 3, 2, 1],
+                    top: [1,1,1,1,1,1,1,1,2,2,2,2,1,2,2,1,1,1,2,2,1,2,2,2,2,2,1,1,1,1,1,1,1,1,1,1],
+                    cells: {
+                        8: { 1: 'о', 7: 'о', 13: '●', 21: '●', 28: 'о', 32: 'о', 35: 'о' },
+                        7: { 3: 'о', 6: 'о', 14: '●', 22: '●', 27: 'о', 31: 'о' },
+                        6: { 15: 'н' },
+                        5: { 8: 'н', 16: 'н', 23: 'н' },
+                        4: { 9: 'н', 17: 'н', 24: 'н' },
+                        3: { 0: 'о', 5: 'о', 10: 'о', 18: '●', 25: 'о●', 30: 'о', 34: 'о' },
+                        2: { 2: 'о', 4: 'о', 11: 'о●', 19: '●', 26: 'о●', 29: 'о', 33: 'о' },
+                        1: { 12: 'п', 20: 'п' }
+                    },
+                    zones: [
+                        { label: "Левая кромка", span: 13, highlight: false },
+                        { label: "Основной раппорт 8 раз", span: 8, highlight: true },
+                        { label: "Правая кромка", span: 15, highlight: false }
+                    ]
+                },
+                developedBy: "Мастер-технолог цеха ХБЛ С.А.Гусев",
+                approvedBy: ""
+            }
+        ];
+// Состояние приложения
+        let ribbonsData = loadRibbons();
+        let currentUser = null;
+        let activeRibbonIndex = null;
+        let editingIndex = null; // null = создание новой, число = индекс редактируемой
+        let editorState = null;  // рабочая копия объекта в редакторе
+        let activeBrush = 'о';
+
+        function deepClone(obj) {
+            return JSON.parse(JSON.stringify(obj));
+        }
+
+        function loadRibbons() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        return parsed;
+                    }
+                }
+            } catch (e) {
+                console.warn('Не удалось прочитать localStorage:', e);
+            }
+            return deepClone(defaultRibbonsData);
+        }
+
+        function saveRibbons(changedRibbon = null, deletedId = null, previousId = null) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ribbonsData)); } catch (_) {}
+            if (changedRibbon) {
+                saveHistorySnapshot(changedRibbon, currentUser ? (currentUser.email || currentUser.uid) : 'local');
+            }
+            if (!window.firebaseSync || !currentUser) return;
+
+            if (deletedId) {
+                if (!navigator.onLine) { enqueueSyncOp({ type: 'delete', id: deletedId }); return; }
+                window.firebaseSync.deleteCard(deletedId).catch((err) => {
+                    console.warn('Firestore delete error:', err);
+                    enqueueSyncOp({ type: 'delete', id: deletedId });
+                    showToast('Нет сети или нет прав: удаление поставлено в очередь', 'error');
+                });
+            } else if (changedRibbon) {
+                if (!navigator.onLine) {
+                    enqueueSyncOp({ type: 'save', card: changedRibbon, previousId });
+                    return;
+                }
+                const afterSave = () => {
+                    if (previousId && previousId !== changedRibbon.id) {
+                        window.firebaseSync.deleteCard(previousId).catch(() => {});
+                    }
+                };
+                window.firebaseSync.saveCard(changedRibbon).then(afterSave).catch((err) => {
+                    console.warn('Firestore save error:', err);
+                    enqueueSyncOp({ type: 'save', card: changedRibbon, previousId });
+                    showToast('Ошибка сохранения в Firestore (проверьте роль/правила)', 'error');
+                });
+            }
+        }
+
+        // Вычисляемые сводки для карточек
+        function getWeftDensity(ribbon) {
+            const weft = (ribbon.threads || []).find(t => (t.type || '').toLowerCase().includes('уток'));
+            return weft && weft.count ? weft.count : '—';
+        }
+
+        function getTotalWarp(ribbon) {
+            const warps = (ribbon.threads || []).filter(t => (t.type || '').toLowerCase().includes('основа'));
+            const nums = warps.map(t => parseFloat(String(t.count).replace(',', '.'))).filter(n => !isNaN(n));
+            if (nums.length === 0) return '—';
+            const sum = nums.reduce((a, b) => a + b, 0);
+            return `${sum} шт. (${nums.join('+')})`;
+        }
+
+        function getConsumptionText(ribbon) {
+            const parts = [];
+            if (ribbon.consumptionWarp && ribbon.consumptionWarp.trim()) {
+                parts.push(`Основа — ${ribbon.consumptionWarp.trim()}`);
+            }
+            if (ribbon.consumptionWeft && ribbon.consumptionWeft.trim()) {
+                parts.push(`Уток — ${ribbon.consumptionWeft.trim()}`);
+            }
+            return parts.length ? parts.join(', ') : '—';
+        }
+
+        // Toast-уведомления
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colorClasses = type === 'error'
+                ? 'bg-red-600 text-white border-red-700'
+                : 'bg-slate-900 text-white border-slate-800';
+            toast.className = `toast-animate pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2 ${colorClasses}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 2800);
+        }
+
+        // Элементы DOM
+        const gridEl = document.getElementById('ribbons-grid');
+        const emptyStateEl = document.getElementById('empty-state');
+        const resultsCountEl = document.getElementById('results-count');
+        const searchInput = document.getElementById('search-input');
+        const clearSearchBtn = document.getElementById('clear-search');
+
+        const modalEl = document.getElementById('ribbon-modal');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const printBtn = document.getElementById('print-btn');
+        const editBtn = document.getElementById('edit-btn');
+        const duplicateBtn = document.getElementById('duplicate-btn');
+        const deleteBtn = document.getElementById('delete-btn');
+
+        const modalCodeBadge = document.getElementById('modal-code-badge');
+        const modalReedBadge = document.getElementById('modal-reed-badge');
+        const modalTitle = document.getElementById('modal-title');
+        const modalSpecs = document.getElementById('modal-specs');
+        const modalThreadsBody = document.getElementById('modal-threads-body');
+        const modalCardMatrix = document.getElementById('modal-card-matrix');
+        const modalDraftNote = document.getElementById('modal-draft-note');
+        const modalDraftMatrix = document.getElementById('modal-draft-matrix');
+        const modalSignatures = document.getElementById('modal-signatures');
+        const tabButtons = document.querySelectorAll('.tab-btn');
+        const tabPanels = document.querySelectorAll('.tab-panel');
+
+        // Элементы редактора
+        const editorModal = document.getElementById('editor-modal');
+        const editorTitle = document.getElementById('editor-title');
+        const editorError = document.getElementById('editor-error');
+        const createCardBtn = document.getElementById('create-card-btn');
+        const closeEditorBtn = document.getElementById('close-editor-btn');
+        const cancelEditorBtn = document.getElementById('cancel-editor-btn');
+        const saveCardBtn = document.getElementById('save-card-btn');
+        const exportJsonBtn = document.getElementById('export-json-btn');
+        const importJsonBtn = document.getElementById('import-json-btn');
+        const importJsonInput = document.getElementById('import-json-input');
+
+        const fId = document.getElementById('f-id');
+        const fFullName = document.getElementById('f-fullName');
+        const fReed = document.getElementById('f-reed');
+        const fRawWidth = document.getElementById('f-rawWidth');
+        const fFinishedWidth = document.getElementById('f-finishedWidth');
+        const fConsWarp = document.getElementById('f-consWarp');
+        const fConsWeft = document.getElementById('f-consWeft');
+        const fDevelopedBy = document.getElementById('f-developedBy');
+        const fApprovedBy = document.getElementById('f-approvedBy');
+        const fDraftNote = document.getElementById('f-draftNote');
+
+        const editorThreadsBody = document.getElementById('editor-threads-body');
+        const addThreadRowBtn = document.getElementById('add-thread-row-btn');
+        const cardRowsInput = document.getElementById('card-rows-input');
+        const cardColsInput = document.getElementById('card-cols-input');
+        const applyCardSizeBtn = document.getElementById('apply-card-size-btn');
+        const editorCardMatrix = document.getElementById('editor-card-matrix');
+
+        const draftHarnessesInput = document.getElementById('draft-harnesses-input');
+        const draftColsInput = document.getElementById('draft-cols-input');
+        const applyDraftSizeBtn = document.getElementById('apply-draft-size-btn');
+        const draftAddColBtn = document.getElementById('draft-add-col-btn');
+        const draftDelColBtn = document.getElementById('draft-del-col-btn');
+        const editorDraftMatrix = document.getElementById('editor-draft-matrix');
+        const editorZonesList = document.getElementById('editor-zones-list');
+        const addZoneBtn = document.getElementById('add-zone-btn');
+        const brushButtons = document.querySelectorAll('.brush-btn');
+
+        /**
+         * Отрисовка сетки карточек
+         */
+        function renderCards(itemsWithIndex) {
+            gridEl.innerHTML = '';
+            resultsCountEl.textContent = `Найдено: ${itemsWithIndex.length}`;
+
+            if (itemsWithIndex.length === 0) {
+                gridEl.classList.add('hidden');
+                emptyStateEl.classList.remove('hidden');
+                emptyStateEl.classList.add('flex');
+                return;
+            }
+
+            gridEl.classList.remove('hidden');
+            emptyStateEl.classList.add('hidden');
+            emptyStateEl.classList.remove('flex');
+
+            itemsWithIndex.forEach(({ item: ribbon, index }) => {
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = 'group text-left bg-white rounded-2xl border border-slate-200 p-6 shadow-xs hover:shadow-md hover:border-slate-300 transition-all duration-200 flex flex-col justify-between focus:outline-none focus:ring-4 focus:ring-slate-900/5';
+                card.onclick = () => openModal(index);
+
+                const finW = (ribbon.finishedWidth || '—').split(' ')[0];
+                const rawW = (ribbon.rawWidth || '—').split(' ')[0];
+
+                card.innerHTML = `
+                    <div class="w-full">
+                        <div class="flex items-start justify-between gap-2 mb-3">
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-800 group-hover:bg-slate-900 group-hover:text-white transition-colors">
+                                ${escapeHtml(ribbon.id)}
+                            </span>
+                            <span class="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
+                                Бердо ${escapeHtml(ribbon.reed || '—')}
+                            </span>
+                        </div>
+                        <h3 class="text-lg font-semibold text-slate-900 mb-4">${escapeHtml(ribbon.fullName || ribbon.id)}</h3>
+                    </div>
+
+                    <div class="w-full pt-4 border-t border-slate-100 grid grid-cols-2 gap-y-3 gap-x-4 text-xs">
+                        <div>
+                            <span class="text-slate-400 block mb-0.5">Ширина гот. / сур.</span>
+                            <span class="font-semibold text-slate-700">${escapeHtml(finW)} / ${escapeHtml(rawW)} мм</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block mb-0.5">Плотность по утку</span>
+                            <span class="font-semibold text-slate-700">${escapeHtml(getWeftDensity(ribbon))}</span>
+                        </div>
+                        <div class="col-span-2">
+                            <span class="text-slate-400 block mb-0.5">Нитей основы всего</span>
+                            <span class="font-semibold text-slate-800">${escapeHtml(getTotalWarp(ribbon))}</span>
+                        </div>
+                    </div>
+                `;
+                gridEl.appendChild(card);
+            });
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        /**
+         * Построение матрицы схемы картона (просмотр)
+         */
+        function renderCardMatrix(card) {
+            if (!card || !card.rows || card.rows.length === 0) return '<p class="text-sm text-slate-500">Нет данных</p>';
+            const totalRows = card.rows.length;
+            const totalCols = card.rows[0].length;
+
+            let html = '<table class="border-collapse select-none">';
+            card.rows.forEach((row, rIdx) => {
+                const rowNumber = totalRows - rIdx;
+                html += '<tr>';
+                html += `<td class="pr-2.5 text-xs font-semibold text-slate-500 text-right w-6">${rowNumber}</td>`;
+                row.forEach(cell => {
+                    const bgClass = cell === 1 ? 'bg-slate-900' : 'bg-white';
+                    html += `<td class="w-8 h-8 sm:w-9 sm:h-9 border border-slate-400 ${bgClass}"></td>`;
+                });
+                html += '</tr>';
+            });
+
+            html += '<tr><td></td>';
+            for (let c = 1; c <= totalCols; c++) {
+                html += `<td class="pt-2 text-xs font-semibold text-slate-600 text-center">${c}</td>`;
+            }
+            html += '</tr></table>';
+            return html;
+        }
+
+        /**
+         * Стилизация ячейки проборки галев
+         */
+        function getDraftCellStyle(val) {
+            if (val === 'о') return { cls: 'bg-blue-100 text-blue-900 font-bold', text: 'о' };
+            if (val === 'н') return { cls: 'bg-amber-100 text-amber-900 font-bold', text: 'н' };
+            if (val === 'п') return { cls: 'bg-emerald-100 text-emerald-900 font-bold', text: 'п' };
+            if (val === '●') return { cls: 'bg-slate-800 text-white', text: '' };
+            if (val === 'о●') return { cls: 'bg-slate-800 text-white font-bold', text: 'о' };
+            return { cls: 'bg-white text-slate-800', text: '' };
+        }
+
+        /**
+         * Построение матрицы проборки галев (просмотр)
+         */
+        function renderDraftMatrix(draft) {
+            if (!draft || !draft.top || draft.top.length === 0) return '<p class="text-sm text-slate-500">Нет данных</p>';
+            const totalCols = draft.top.length;
+            const hasSideLabels = Boolean(draft.sideLabels);
+
+            let html = '<table class="border-collapse select-none bg-white">';
+
+            // Верхняя строка: количество нитей в зуб берда
+            html += '<thead><tr>';
+            if (hasSideLabels) html += '<th class="border-0"></th>';
+            html += '<th class="pr-2 pb-1 text-[10px] font-medium text-slate-400 text-right align-bottom whitespace-nowrap">в зуб:</th>';
+            draft.top.forEach(num => {
+                html += `<th class="w-7 min-w-[28px] pb-1 text-[11px] font-semibold text-slate-600 text-center">${num}</th>`;
+            });
+            if (hasSideLabels) html += '<th class="border-0"></th>';
+            html += '</tr></thead><tbody>';
+
+            // Строки ремиз
+            draft.harnesses.forEach(h => {
+                const rowCells = (draft.cells && draft.cells[h]) || {};
+                html += '<tr>';
+
+                if (hasSideLabels) {
+                    const label = draft.sideLabels.row === h ? draft.sideLabels.left : '';
+                    html += `<td class="pr-2 text-[11px] font-semibold text-slate-500 text-right whitespace-nowrap">${escapeHtml(label)}</td>`;
+                }
+
+                html += `<td class="pr-2 text-xs font-bold text-slate-700 text-right bg-slate-50 border-r border-slate-300 w-7">${h}</td>`;
+
+                for (let c = 0; c < totalCols; c++) {
+                    const val = rowCells[c] || '';
+                    const { cls, text } = getDraftCellStyle(val);
+                    html += `<td class="w-7 h-7 min-w-[28px] border border-slate-300 text-center text-xs leading-none ${cls}">${text}</td>`;
+                }
+
+                if (hasSideLabels) {
+                    const label = draft.sideLabels.row === h ? draft.sideLabels.right : '';
+                    html += `<td class="pl-2 text-[11px] font-semibold text-slate-500 text-left whitespace-nowrap">${escapeHtml(label)}</td>`;
+                }
+
+                html += '</tr>';
+            });
+
+            // Нижняя строка: подписи зон
+            if (draft.zones && draft.zones.length > 0) {
+                html += '<tr>';
+                if (hasSideLabels) html += '<td></td>';
+                html += '<td></td>';
+                draft.zones.forEach(zone => {
+                    const span = Math.max(1, Number(zone.span) || 1);
+                    const badgeClass = zone.highlight
+                        ? 'border-blue-600 text-blue-800 bg-blue-50/70'
+                        : 'border-slate-400 text-slate-600 bg-slate-50';
+                    html += `
+                        <td colspan="${span}" class="pt-1.5 px-0.5 align-top">
+                            <div class="border-t-2 ${badgeClass} text-[10px] sm:text-[11px] font-semibold text-center py-1 px-1 rounded-b-md truncate" title="${escapeHtml(zone.label)}">
+                                ${escapeHtml(zone.label)}
+                            </div>
+                        </td>
+                    `;
+                });
+                if (hasSideLabels) html += '<td></td>';
+                html += '</tr>';
+            }
+
+            html += '</tbody></table>';
+            return html;
+        }
+
+        /**
+         * Переключение вкладок просмотра
+         */
+        function switchTab(targetTab) {
+            tabButtons.forEach(btn => {
+                const isActive = btn.dataset.tab === targetTab;
+                btn.classList.toggle('border-slate-900', isActive);
+                btn.classList.toggle('text-slate-900', isActive);
+                btn.classList.toggle('font-semibold', isActive);
+                btn.classList.toggle('border-transparent', !isActive);
+                btn.classList.toggle('text-slate-500', !isActive);
+                btn.classList.toggle('font-medium', !isActive);
+            });
+
+            tabPanels.forEach(panel => {
+                panel.classList.toggle('hidden', panel.id !== `tab-${targetTab}`);
+            });
+        }
+
+        /**
+         * Открытие окна просмотра карты
+         */
+        function openModal(index) {
+            activeRibbonIndex = index;
+            const ribbon = ribbonsData[index];
+            if (!ribbon) return;
+
+            modalCodeBadge.textContent = ribbon.id;
+            modalReedBadge.textContent = `Бердо ${ribbon.reed || '—'}`;
+            modalTitle.textContent = ribbon.fullName || ribbon.id;
+
+            modalSpecs.innerHTML = `
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-500 mb-0.5">Ширина суровая</div>
+                    <div class="text-sm font-bold text-slate-900">${escapeHtml(ribbon.rawWidth || '—')}</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-500 mb-0.5">Ширина готовая</div>
+                    <div class="text-sm font-bold text-slate-900">${escapeHtml(ribbon.finishedWidth || '—')}</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-500 mb-0.5">Бердо</div>
+                    <div class="text-sm font-bold text-slate-900">${escapeHtml(ribbon.reed || '—')}</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-500 mb-0.5">Плотность по утку</div>
+                    <div class="text-sm font-bold text-slate-900">${escapeHtml(getWeftDensity(ribbon))}</div>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 col-span-2 sm:col-span-1">
+                    <div class="text-[11px] text-slate-500 mb-0.5">Расход сырья</div>
+                    <div class="text-xs font-semibold text-slate-900 leading-snug">${escapeHtml(getConsumptionText(ribbon))}</div>
+                </div>
+            `;
+
+            modalThreadsBody.innerHTML = (ribbon.threads || []).map(row => `
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(row.type)}</td>
+                    <td class="py-3 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(row.purpose)}</td>
+                    <td class="py-3 px-4 font-medium text-slate-900 whitespace-nowrap">${escapeHtml(row.count)}</td>
+                    <td class="py-3 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(row.tex)}</td>
+                    <td class="py-3 px-4 text-slate-600">${escapeHtml(row.warping)}</td>
+                </tr>
+            `).join('');
+
+            modalCardMatrix.innerHTML = renderCardMatrix(ribbon.card);
+
+            if (ribbon.draft && ribbon.draft.note) {
+                modalDraftNote.textContent = ribbon.draft.note;
+                modalDraftNote.classList.remove('hidden');
+            } else {
+                modalDraftNote.classList.add('hidden');
+            }
+            modalDraftMatrix.innerHTML = renderDraftMatrix(ribbon.draft);
+
+            modalSignatures.innerHTML = `
+                <div>
+                    <span class="text-xs text-slate-400 uppercase tracking-wider block mb-0.5">Разработал</span>
+                    <span class="font-semibold text-slate-900">${escapeHtml(ribbon.developedBy || '—')}</span>
+                </div>
+                ${ribbon.approvedBy ? `
+                <div>
+                    <span class="text-xs text-slate-400 uppercase tracking-wider block mb-0.5">Утвердил</span>
+                    <span class="font-semibold text-slate-900">${escapeHtml(ribbon.approvedBy)}</span>
+                </div>` : ''}
+            `;
+
+            switchTab('threads');
+            modalEl.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+        }
+
+        function closeModal() {
+            modalEl.classList.add('hidden');
+            document.body.classList.remove('overflow-hidden');
+        }
+
+        /**
+         * Поиск по названию, берду и сырью
+         */
+        function handleSearch() {
+            const query = searchInput.value.trim().toLowerCase();
+            clearSearchBtn.classList.toggle('hidden', query.length === 0);
+
+            const filtered = ribbonsData
+                .map((item, index) => ({ item, index }))
+                .filter(({ item }) => {
+                    if (!query) return true;
+                    const threadsText = (item.threads || [])
+                        .map(t => `${t.type} ${t.purpose} ${t.tex} ${t.warping}`)
+                        .join(' ')
+                        .toLowerCase();
+                    return (
+                        (item.id || '').toLowerCase().includes(query) ||
+                        (item.fullName || '').toLowerCase().includes(query) ||
+                        (item.reed || '').toLowerCase().includes(query) ||
+                        (item.rawWidth || '').toLowerCase().includes(query) ||
+                        (item.finishedWidth || '').toLowerCase().includes(query) ||
+                        threadsText.includes(query)
+                    );
+                });
+
+            renderCards(filtered);
+        }
+
+        /* =========================================================
+           РЕДАКТОР КАРТЫ (СОЗДАНИЕ / РЕДАКТИРОВАНИЕ)
+           ========================================================= */
+        function createEmptyCardTemplate() {
+            return {
+                id: "",
+                fullName: "",
+                rawWidth: "",
+                finishedWidth: "",
+                reed: "",
+                consumptionWarp: "",
+                consumptionWeft: "",
+                threads: [
+                    { type: "Основа", purpose: "Фон", count: "", tex: "50х4 текс", warping: "" },
+                    { type: "Уток", purpose: "—", count: "6.5 (н/см)", tex: "50х2 текс", warping: "—" }
+                ],
+                card: {
+                    rows: [
+                        [0, 0, 0, 0],
+                        [0, 0, 0, 0],
+                        [0, 0, 0, 0],
+                        [0, 0, 0, 0]
+                    ]
+                },
+                draft: {
+                    note: "",
+                    sideLabels: null,
+                    harnesses: [4, 3, 2, 1],
+                    top: Array(12).fill(1),
+                    cells: { 4: {}, 3: {}, 2: {}, 1: {} },
+                    zones: [{ label: "Основной раппорт", span: 12, highlight: true }]
+                },
+                developedBy: "",
+                approvedBy: ""
+            };
+        }
+
+        function openEditor(index = null) {
+            editingIndex = index;
+            editorError.classList.add('hidden');
+
+            if (index === null) {
+                editorTitle.textContent = 'Создание новой карты';
+                editorState = createEmptyCardTemplate();
+            } else {
+                editorTitle.textContent = `Редактирование: ${ribbonsData[index].id}`;
+                editorState = deepClone(ribbonsData[index]);
+                if (!editorState.draft.zones) editorState.draft.zones = [];
+                if (!editorState.draft.cells) editorState.draft.cells = {};
+            }
+
+            // Основные поля
+            fId.value = editorState.id || '';
+            fFullName.value = editorState.fullName || '';
+            fReed.value = editorState.reed || '';
+            fRawWidth.value = editorState.rawWidth || '';
+            fFinishedWidth.value = editorState.finishedWidth || '';
+            fConsWarp.value = editorState.consumptionWarp || '';
+            fConsWeft.value = editorState.consumptionWeft || '';
+            fDevelopedBy.value = editorState.developedBy || '';
+            fApprovedBy.value = editorState.approvedBy || '';
+            fDraftNote.value = (editorState.draft && editorState.draft.note) || '';
+
+            // Размеры матриц (защита от повреждённых/пустых карт)
+            if (!editorState.card || !Array.isArray(editorState.card.rows) || editorState.card.rows.length === 0) {
+                editorState.card = { rows: [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]] };
+            }
+            if (!editorState.draft || !Array.isArray(editorState.draft.harnesses)) {
+                editorState.draft = {
+                    note: "",
+                    sideLabels: null,
+                    harnesses: [4, 3, 2, 1],
+                    top: Array(12).fill(1),
+                    cells: { 4: {}, 3: {}, 2: {}, 1: {} },
+                    zones: [{ label: "Основной раппорт", span: 12, highlight: true }]
+                };
+            }
+            cardRowsInput.value = editorState.card.rows.length;
+            cardColsInput.value = editorState.card.rows[0] ? editorState.card.rows[0].length : 4;
+            draftHarnessesInput.value = editorState.draft.harnesses.length;
+            draftColsInput.value = editorState.draft.top.length;
+
+            renderEditorThreads();
+            renderEditorCardMatrix();
+            renderEditorDraftMatrix();
+            renderEditorZones();
+            updateBrushUI();
+
+            closeModal();
+            editorModal.classList.remove('hidden');
+            document.body.classList.add('overflow-hidden');
+        }
+
+        function closeEditor() {
+            editorModal.classList.add('hidden');
+            document.body.classList.remove('overflow-hidden');
+        }
+
+        function renderEditorThreads() {
+            editorThreadsBody.innerHTML = '';
+            editorState.threads.forEach((row, idx) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="p-2">
+                        <select data-field="type" class="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium outline-none focus:border-slate-900">
+                            <option value="Основа" ${row.type === 'Основа' ? 'selected' : ''}>Основа</option>
+                            <option value="Уток" ${row.type === 'Уток' ? 'selected' : ''}>Уток</option>
+                        </select>
+                    </td>
+                    <td class="p-2">
+                        <input data-field="purpose" type="text" value="${escapeHtml(row.purpose)}" class="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:border-slate-900">
+                    </td>
+                    <td class="p-2">
+                        <input data-field="count" type="text" value="${escapeHtml(row.count)}" class="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:border-slate-900">
+                    </td>
+                    <td class="p-2">
+                        <input data-field="tex" type="text" value="${escapeHtml(row.tex)}" class="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:border-slate-900">
+                    </td>
+                    <td class="p-2">
+                        <input data-field="warping" type="text" value="${escapeHtml(row.warping)}" class="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:border-slate-900">
+                    </td>
+                    <td class="p-2 text-center">
+                        <button type="button" class="del-thread-btn text-slate-400 hover:text-red-600 p-1 rounded-lg hover:bg-red-50 transition-colors" title="Удалить строку">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </td>
+                `;
+
+                tr.querySelectorAll('input, select').forEach(el => {
+                    el.addEventListener('input', (e) => {
+                        editorState.threads[idx][e.target.dataset.field] = e.target.value;
+                    });
+                });
+
+                tr.querySelector('.del-thread-btn').addEventListener('click', () => {
+                    editorState.threads.splice(idx, 1);
+                    renderEditorThreads();
+                });
+
+                editorThreadsBody.appendChild(tr);
+            });
+        }
+
+        function renderEditorCardMatrix() {
+            const rows = editorState.card.rows;
+            const totalRows = rows.length;
+            const totalCols = rows[0] ? rows[0].length : 0;
+
+            const table = document.createElement('table');
+            table.className = 'border-collapse select-none bg-white';
+
+            rows.forEach((row, rIdx) => {
+                const tr = document.createElement('tr');
+                const numTd = document.createElement('td');
+                numTd.className = 'pr-2 text-xs font-semibold text-slate-500 text-right w-6';
+                numTd.textContent = totalRows - rIdx;
+                tr.appendChild(numTd);
+
+                row.forEach((val, cIdx) => {
+                    const td = document.createElement('td');
+                    td.className = `w-8 h-8 border border-slate-400 cursor-pointer transition-colors ${val === 1 ? 'bg-slate-900 hover:bg-slate-700' : 'bg-white hover:bg-slate-100'}`;
+                    td.addEventListener('click', () => {
+                        editorState.card.rows[rIdx][cIdx] = editorState.card.rows[rIdx][cIdx] === 1 ? 0 : 1;
+                        renderEditorCardMatrix();
+                    });
+                    tr.appendChild(td);
+                });
+
+                table.appendChild(tr);
+            });
+
+            // Номера ремиз снизу
+            const footerTr = document.createElement('tr');
+            footerTr.appendChild(document.createElement('td'));
+            for (let c = 1; c <= totalCols; c++) {
+                const td = document.createElement('td');
+                td.className = 'pt-1.5 text-xs font-semibold text-slate-600 text-center';
+                td.textContent = c;
+                footerTr.appendChild(td);
+            }
+            table.appendChild(footerTr);
+
+            editorCardMatrix.innerHTML = '';
+            editorCardMatrix.appendChild(table);
+        }
+
+        function updateBrushUI() {
+            brushButtons.forEach(btn => {
+                const isSelected = btn.dataset.brush === activeBrush;
+                btn.classList.toggle('ring-2', isSelected);
+                btn.classList.toggle('ring-slate-900', isSelected);
+                btn.classList.toggle('ring-offset-1', isSelected);
+                btn.classList.toggle('scale-105', isSelected);
+            });
+        }
+
+        function renderEditorDraftMatrix() {
+            const draft = editorState.draft;
+            const totalCols = draft.top.length;
+
+            const table = document.createElement('table');
+            table.className = 'border-collapse select-none bg-white';
+
+            // Верхняя строка (в зуб берда)
+            const thead = document.createElement('thead');
+            const topTr = document.createElement('tr');
+            const topLabel = document.createElement('th');
+            topLabel.className = 'pr-2 pb-1 text-[10px] font-medium text-slate-400 text-right whitespace-nowrap';
+            topLabel.textContent = 'в зуб:';
+            topTr.appendChild(topLabel);
+
+            draft.top.forEach((val, cIdx) => {
+                const th = document.createElement('th');
+                th.className = 'w-7 min-w-[28px] p-0.5';
+                const inp = document.createElement('input');
+                inp.type = 'number';
+                inp.min = '0';
+                inp.max = '9';
+                inp.value = val;
+                inp.className = 'w-6 h-6 text-center text-[11px] font-semibold bg-slate-50 border border-slate-300 rounded-xs outline-none focus:border-slate-900';
+                inp.addEventListener('input', (e) => {
+                    editorState.draft.top[cIdx] = Number(e.target.value) || 0;
+                });
+                th.appendChild(inp);
+                topTr.appendChild(th);
+            });
+            thead.appendChild(topTr);
+            table.appendChild(thead);
+
+            // Строки ремиз
+            const tbody = document.createElement('tbody');
+            draft.harnesses.forEach(h => {
+                const tr = document.createElement('tr');
+                const hTd = document.createElement('td');
+                hTd.className = 'pr-2 text-xs font-bold text-slate-700 text-right bg-slate-50 border-r border-slate-300 w-7';
+                hTd.textContent = h;
+                tr.appendChild(hTd);
+
+                if (!draft.cells[h]) draft.cells[h] = {};
+
+                for (let c = 0; c < totalCols; c++) {
+                    const val = draft.cells[h][c] || '';
+                    const { cls, text } = getDraftCellStyle(val);
+                    const td = document.createElement('td');
+                    td.className = `w-7 h-7 min-w-[28px] border border-slate-300 text-center text-xs leading-none cursor-pointer hover:opacity-80 transition-opacity ${cls}`;
+                    td.textContent = text;
+                    td.addEventListener('click', () => {
+                        if (activeBrush === '') {
+                            delete draft.cells[h][c];
+                        } else {
+                            draft.cells[h][c] = activeBrush;
+                        }
+                        renderEditorDraftMatrix();
+                    });
+                    tr.appendChild(td);
+                }
+
+                tbody.appendChild(tr);
+            });
+            table.appendChild(tbody);
+
+            editorDraftMatrix.innerHTML = '';
+            editorDraftMatrix.appendChild(table);
+        }
+
+        function renderEditorZones() {
+            const zones = editorState.draft.zones;
+            editorZonesList.innerHTML = '';
+            zones.forEach((zone, idx) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-2 flex-wrap sm:flex-nowrap bg-white p-2 rounded-xl border border-slate-200';
+                row.innerHTML = `
+                    <input type="text" data-z="label" value="${escapeHtml(zone.label)}" placeholder="Название зоны" class="flex-1 min-w-[160px] px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:border-slate-900">
+                    <label class="flex items-center gap-1.5 text-xs text-slate-600 whitespace-nowrap">
+                        Столбцов:
+                        <input type="number" data-z="span" min="1" max="80" value="${Number(zone.span) || 1}" class="w-14 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-center font-semibold outline-none focus:border-slate-900">
+                    </label>
+                    <label class="flex items-center gap-1 text-xs text-slate-600 whitespace-nowrap cursor-pointer">
+                        <input type="checkbox" data-z="highlight" ${zone.highlight ? 'checked' : ''} class="rounded border-slate-300">
+                        Выделить
+                    </label>
+                    <button type="button" class="del-zone-btn text-slate-400 hover:text-red-600 p-1 rounded-lg hover:bg-red-50 transition-colors" title="Удалить зону">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                `;
+
+                row.querySelector('[data-z="label"]').addEventListener('input', (e) => {
+                    zones[idx].label = e.target.value;
+                });
+                row.querySelector('[data-z="span"]').addEventListener('input', (e) => {
+                    zones[idx].span = Math.max(1, Number(e.target.value) || 1);
+                });
+                row.querySelector('[data-z="highlight"]').addEventListener('change', (e) => {
+                    zones[idx].highlight = e.target.checked;
+                });
+                row.querySelector('.del-zone-btn').addEventListener('click', () => {
+                    zones.splice(idx, 1);
+                    renderEditorZones();
+                });
+
+                editorZonesList.appendChild(row);
+            });
+        }
+
+        function saveCurrentEditorCard() {
+            const idVal = fId.value.trim();
+            if (!idVal) {
+                editorError.textContent = 'Пожалуйста, укажите код / название ленты.';
+                editorError.classList.remove('hidden');
+                fId.focus();
+                return;
+            }
+            editorError.classList.add('hidden');
+
+            editorState.id = idVal;
+            editorState.fullName = fFullName.value.trim() || idVal;
+            editorState.reed = fReed.value.trim();
+            editorState.rawWidth = fRawWidth.value.trim();
+            editorState.finishedWidth = fFinishedWidth.value.trim();
+            editorState.consumptionWarp = fConsWarp.value.trim();
+            editorState.consumptionWeft = fConsWeft.value.trim();
+            editorState.developedBy = fDevelopedBy.value.trim();
+            editorState.approvedBy = fApprovedBy.value.trim();
+            editorState.draft.note = fDraftNote.value.trim();
+
+            let previousId = null;
+            if (editingIndex === null) {
+                ribbonsData.push(editorState);
+                showToast(`Карта «${editorState.id}» создана`);
+            } else {
+                previousId = ribbonsData[editingIndex] ? ribbonsData[editingIndex].id : null;
+                ribbonsData[editingIndex] = editorState;
+                showToast(`Карта «${editorState.id}» сохранена`);
+            }
+
+            saveRibbons(editorState, null, previousId);
+            closeEditor();
+            handleSearch();
+        }
+
+        /* =========================================================
+           СЛУШАТЕЛИ СОБЫТИЙ
+           ========================================================= */
+        searchInput.addEventListener('input', handleSearch);
+        clearSearchBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            handleSearch();
+            searchInput.focus();
+        });
+
+        closeModalBtn.addEventListener('click', closeModal);
+        modalEl.addEventListener('click', (e) => {
+            if (e.target === modalEl) closeModal();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (!editorModal.classList.contains('hidden')) closeEditor();
+                else if (!modalEl.classList.contains('hidden')) closeModal();
+            }
+        });
+
+        tabButtons.forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+        editBtn.addEventListener('click', () => {
+            if (activeRibbonIndex !== null) openEditor(activeRibbonIndex);
+        });
+
+        duplicateBtn.addEventListener('click', () => {
+            if (activeRibbonIndex === null) return;
+            const copy = deepClone(ribbonsData[activeRibbonIndex]);
+            copy.id = `${copy.id} (копия)`;
+            copy.fullName = `${copy.fullName || copy.id} (копия)`;
+            ribbonsData.push(copy);
+            saveRibbons(copy, null);
+            handleSearch();
+            closeModal();
+            showToast(`Создана копия «${copy.id}»`);
+        });
+
+        deleteBtn.addEventListener('click', () => {
+            if (activeRibbonIndex === null) return;
+            const target = ribbonsData[activeRibbonIndex];
+            if (confirm(`Удалить технологическую карту «${target.id}»?`)) {
+                ribbonsData.splice(activeRibbonIndex, 1);
+                saveRibbons(null, target.id);
+                handleSearch();
+                closeModal();
+                showToast(`Карта «${target.id}» удалена`);
+            }
+        });
+
+        // Редактор
+        createCardBtn.addEventListener('click', () => openEditor(null));
+        closeEditorBtn.addEventListener('click', closeEditor);
+        cancelEditorBtn.addEventListener('click', closeEditor);
+        saveCardBtn.addEventListener('click', saveCurrentEditorCard);
+
+        addThreadRowBtn.addEventListener('click', () => {
+            editorState.threads.push({ type: "Основа", purpose: "", count: "", tex: "", warping: "" });
+            renderEditorThreads();
+        });
+
+        applyCardSizeBtn.addEventListener('click', () => {
+            const newRows = Math.max(1, Math.min(32, parseInt(cardRowsInput.value, 10) || 4));
+            const newCols = Math.max(1, Math.min(24, parseInt(cardColsInput.value, 10) || 4));
+            const oldRows = editorState.card.rows;
+            const rebuilt = [];
+            for (let r = 0; r < newRows; r++) {
+                const row = [];
+                for (let c = 0; c < newCols; c++) {
+                    row.push(oldRows[r] && oldRows[r][c] === 1 ? 1 : 0);
+                }
+                rebuilt.push(row);
+            }
+            editorState.card.rows = rebuilt;
+            renderEditorCardMatrix();
+        });
+
+        applyDraftSizeBtn.addEventListener('click', () => {
+            const newH = Math.max(1, Math.min(24, parseInt(draftHarnessesInput.value, 10) || 4));
+            const newC = Math.max(1, Math.min(80, parseInt(draftColsInput.value, 10) || 12));
+            const harnesses = [];
+            for (let i = newH; i >= 1; i--) harnesses.push(i);
+            editorState.draft.harnesses = harnesses;
+
+            const oldTop = editorState.draft.top || [];
+            editorState.draft.top = Array.from({ length: newC }, (_, i) => (oldTop[i] !== undefined ? oldTop[i] : 1));
+            harnesses.forEach(h => {
+                if (!editorState.draft.cells[h]) editorState.draft.cells[h] = {};
+            });
+            renderEditorDraftMatrix();
+        });
+
+        draftAddColBtn.addEventListener('click', () => {
+            editorState.draft.top.push(1);
+            draftColsInput.value = editorState.draft.top.length;
+            renderEditorDraftMatrix();
+        });
+
+        draftDelColBtn.addEventListener('click', () => {
+            if (editorState.draft.top.length <= 1) return;
+            const removedIdx = editorState.draft.top.length - 1;
+            editorState.draft.top.pop();
+            Object.keys(editorState.draft.cells).forEach(h => {
+                delete editorState.draft.cells[h][removedIdx];
+            });
+            draftColsInput.value = editorState.draft.top.length;
+            renderEditorDraftMatrix();
+        });
+
+        brushButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeBrush = btn.dataset.brush;
+                updateBrushUI();
+            });
+        });
+
+        addZoneBtn.addEventListener('click', () => {
+            editorState.draft.zones.push({ label: "Новая зона", span: 4, highlight: false });
+            renderEditorZones();
+        });
+
+        // Экспорт JSON
+        exportJsonBtn.addEventListener('click', () => {
+            const blob = new Blob([JSON.stringify(ribbonsData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `tekhnologicheskie-karty-lent-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('База карт экспортирована в JSON');
+        });
+
+        // Импорт JSON
+        importJsonBtn.addEventListener('click', () => importJsonInput.click());
+        importJsonInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    if (!Array.isArray(parsed)) throw new Error('Неверный формат');
+                    ribbonsData = parsed;
+                    saveRibbons();
+                    if (window.firebaseSync && currentUser) {
+                        window.firebaseSync.syncAll(ribbonsData).catch(() => {});
+                    }
+                    handleSearch();
+                    showToast(`Импортировано карт: ${parsed.length}`);
+                } catch (err) {
+                    showToast('Ошибка: файл должен содержать массив JSON-карт', 'error');
+                }
+            };
+            reader.readAsText(file);
+            importJsonInput.value = '';
+        });
+
+        // Защита от автозаполнения email менеджера паролей в поле поиска
+        function scrubSearchAutofill() {
+            const v = (searchInput.value || '').trim();
+            if (v.includes('@') || (currentUser && currentUser.email && v === currentUser.email)) {
+                searchInput.value = '';
+                clearSearchBtn.classList.add('hidden');
+                handleSearch();
+            }
+        }
+        const unlockSearch = () => {
+            if (searchInput.hasAttribute('readonly')) {
+                searchInput.removeAttribute('readonly');
+            }
+        };
+        searchInput.addEventListener('pointerdown', unlockSearch, { passive: true });
+        searchInput.addEventListener('focus', unlockSearch);
+        window.addEventListener('pageshow', () => {
+            searchInput.value = '';
+            clearSearchBtn.classList.add('hidden');
+            handleSearch();
+        });
+
+        // Первичная отрисовка (сброс возможного автозаполнения браузера)
+        searchInput.value = '';
+        clearSearchBtn.classList.add('hidden');
+        handleSearch();
+        setTimeout(scrubSearchAutofill, 120);
+        setTimeout(scrubSearchAutofill, 600);
+        setTimeout(scrubSearchAutofill, 1500);
+
+        const HISTORY_KEY = 'ribbon_tech_cards_history_v1';
+        const QUEUE_KEY = 'ribbon_tech_cards_queue_v1';
+        const ROLES_KEY = 'ribbon_tech_cards_roles_v1';
+
+        let isPaintingCard = false;
+        let isPaintingDraft = false;
+        let currentRole = 'viewer';
+        let currentZoom = 1;
+
+        function loadRolesMap() {
+            try { return JSON.parse(localStorage.getItem(ROLES_KEY) || '{}'); } catch (_) { return {}; }
+        }
+        function getUserRole(user) {
+            if (!user) return 'viewer';
+            const map = loadRolesMap();
+            const email = (user.email || '').toLowerCase();
+            if (map[user.uid]) return map[user.uid];
+            if (map[email]) return map[email];
+            return 'master';
+        }
+        function canEditCards() {
+            return currentRole === 'master' || currentRole === 'admin';
+        }
+        function applyRolePermissions() {
+            const roleBadge = document.getElementById('auth-role-badge');
+            const labelMap = { viewer: 'только чтение', master: 'мастер/технолог', admin: 'админ' };
+            if (roleBadge) roleBadge.textContent = labelMap[currentRole] || currentRole;
+
+            const editable = canEditCards();
+            [createCardBtn, editBtn, duplicateBtn, deleteBtn, importJsonBtn].forEach(btn => {
+                if (!btn) return;
+                btn.disabled = !editable;
+                btn.classList.toggle('opacity-50', !editable);
+                btn.classList.toggle('cursor-not-allowed', !editable);
+                btn.title = editable ? btn.title : 'Недостаточно прав (режим только чтение)';
+            });
+        }
+
+        function loadHistoryMap() {
+            try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '{}'); } catch (_) { return {}; }
+        }
+        function saveHistorySnapshot(ribbon, actor = 'local') {
+            if (!ribbon || !ribbon.id) return;
+            const map = loadHistoryMap();
+            const key = String(ribbon.id);
+            map[key] = map[key] || [];
+            map[key].unshift({ ts: Date.now(), actor, snapshot: deepClone(ribbon) });
+            map[key] = map[key].slice(0, 15);
+            try { localStorage.setItem(HISTORY_KEY, JSON.stringify(map)); } catch (_) {}
+        }
+
+        function loadQueue() {
+            try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch (_) { return []; }
+        }
+        function saveQueue(q) {
+            try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch (_) {}
+            const el = document.getElementById('queue-status-text');
+            if (el) el.textContent = `Очередь: ${q.length}`;
+        }
+        function enqueueSyncOp(op) {
+            const q = loadQueue();
+            q.push({ ...op, ts: Date.now() });
+            saveQueue(q);
+        }
+
+        async function flushSyncQueue() {
+            if (!navigator.onLine || !currentUser || !window.firebaseSync) return;
+            const q = loadQueue();
+            if (!q.length) return;
+            const remaining = [];
+            for (const op of q) {
+                try {
+                    if (op.type === 'delete') await window.firebaseSync.deleteCard(op.id);
+                    else if (op.type === 'save' && op.card) {
+                        await window.firebaseSync.saveCard(op.card);
+                        if (op.previousId && op.previousId !== op.card.id) {
+                            await window.firebaseSync.deleteCard(op.previousId).catch(() => {});
+                        }
+                    }
+                } catch (_) {
+                    remaining.push(op);
+                }
+            }
+            saveQueue(remaining);
+            if (remaining.length === 0) showToast('Оффлайн-очередь синхронизирована');
+        }
+
+        window.addEventListener('online', () => {
+            showToast('Сеть восстановлена, синхронизация...');
+            flushSyncQueue();
+        });
+
+        document.addEventListener('mouseup', () => { isPaintingCard = false; isPaintingDraft = false; });
+        document.addEventListener('touchend', () => { isPaintingCard = false; isPaintingDraft = false; });
+
+        const origRenderEditorCardMatrix = renderEditorCardMatrix;
+        renderEditorCardMatrix = function() {
+            origRenderEditorCardMatrix();
+            const tds = editorCardMatrix.querySelectorAll('tbody tr:not(:last-child) td:not(:first-child)');
+            tds.forEach((td, i) => {
+                const cols = editorState.card.rows[0].length;
+                const rIdx = Math.floor(i / cols);
+                const cIdx = i % cols;
+                td.onmousedown = (e) => { e.preventDefault(); isPaintingCard = true; editorState.card.rows[rIdx][cIdx] = editorState.card.rows[rIdx][cIdx] === 1 ? 0 : 1; renderEditorCardMatrix(); };
+                td.onmouseenter = () => { if (isPaintingCard) { editorState.card.rows[rIdx][cIdx] = activeBrush === '' ? 0 : 1; renderEditorCardMatrix(); } };
+            });
+        };
+
+        const origRenderEditorDraftMatrix = renderEditorDraftMatrix;
+        renderEditorDraftMatrix = function() {
+            origRenderEditorDraftMatrix();
+            const draft = editorState.draft;
+            const rows = editorDraftMatrix.querySelectorAll('tbody tr');
+            rows.forEach((tr, rIdx) => {
+                const h = draft.harnesses[rIdx];
+                const cells = tr.querySelectorAll('td:not(:first-child)');
+                cells.forEach((td, cIdx) => {
+                    td.onmousedown = (e) => {
+                        e.preventDefault();
+                        isPaintingDraft = true;
+                        if (!draft.cells[h]) draft.cells[h] = {};
+                        if (activeBrush === '') delete draft.cells[h][cIdx];
+                        else draft.cells[h][cIdx] = activeBrush;
+                        renderEditorDraftMatrix();
+                    };
+                    td.onmouseenter = () => {
+                        if (!isPaintingDraft) return;
+                        if (!draft.cells[h]) draft.cells[h] = {};
+                        if (activeBrush === '') delete draft.cells[h][cIdx];
+                        else draft.cells[h][cIdx] = activeBrush;
+                        renderEditorDraftMatrix();
+                    };
+                });
+            });
+        };
+
+        const origOpenModal = openModal;
+        openModal = function(index) {
+            origOpenModal(index);
+            const ribbon = ribbonsData[index];
+            const warpSum = (ribbon.threads || [])
+                .filter(t => (t.type || '').toLowerCase().includes('основа'))
+                .reduce((acc, t) => acc + (parseFloat(String(t.count).replace(',', '.')) || 0), 0);
+            const draftSum = (ribbon.draft && ribbon.draft.top || []).reduce((a, b) => a + (Number(b) || 0), 0);
+            const auditEl = document.getElementById('thread-audit-badge');
+            if (auditEl) {
+                const diff = Math.round(warpSum - draftSum);
+                auditEl.textContent = `Основа по таблице: ${warpSum} • В зуб берда: ${draftSum} (${diff === 0 ? 'сходится' : 'разница ' + diff})`;
+                auditEl.className = `px-2.5 py-1 rounded-lg border font-medium ${diff === 0 ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800'}`;
+            }
+            currentZoom = 1;
+            applyZoom();
+        };
+
+        function applyZoom() {
+            const wrap = document.getElementById('modal-draft-matrix');
+            const sizer = document.getElementById('modal-draft-sizer');
+            if (!wrap) return;
+            wrap.style.transform = `scale(${currentZoom})`;
+            wrap.style.transformOrigin = 'top left';
+            if (sizer) {
+                const w = wrap.scrollWidth || 1;
+                const h = wrap.scrollHeight || 1;
+                sizer.style.width = `${Math.ceil(w * currentZoom)}px`;
+                sizer.style.height = `${Math.ceil(h * currentZoom)}px`;
+            }
+            document.querySelectorAll('.zoom-btn').forEach(b => {
+                const active = Number(b.dataset.zoom) === currentZoom;
+                b.className = `zoom-btn px-2 py-0.5 rounded border ${active ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white hover:bg-slate-100'}`;
+            });
+        }
+        document.querySelectorAll('.zoom-btn').forEach(btn => {
+            btn.addEventListener('click', () => { currentZoom = Number(btn.dataset.zoom) || 1; applyZoom(); });
+        });
+
+        document.getElementById('apply-template-btn')?.addEventListener('click', () => {
+            const val = document.getElementById('template-select')?.value;
+            if (!val || !editorState) return;
+            if (val === 'lrl25' || val === 'lrto20') {
+                const base = deepClone(defaultRibbonsData.find(r => val === 'lrl25' ? r.id.includes('ЛРЛ-25') : r.id.includes('ЛРТо-20')));
+                if (base) {
+                    editorState.threads = base.threads;
+                    editorState.card = base.card;
+                    editorState.draft = base.draft;
+                    editorState.reed = base.reed;
+                    fReed.value = base.reed;
+                    renderEditorThreads(); renderEditorCardMatrix(); renderEditorDraftMatrix(); renderEditorZones();
+                    showToast('Шаблон применён');
+                }
+            } else if (val === 'blank4') {
+                editorState.card = { rows: [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]] };
+                editorState.draft = { note: '', sideLabels: null, harnesses: [4,3,2,1], top: Array(12).fill(1), cells: {4:{},3:{},2:{},1:{}}, zones: [{label:'Раппорт',span:12,highlight:true}] };
+                renderEditorCardMatrix(); renderEditorDraftMatrix(); renderEditorZones();
+                showToast('Пустой шаблон 4 ремиз применён');
+            }
+        });
+
+        document.getElementById('draft-dup-zone-btn')?.addEventListener('click', () => {
+            if (!editorState) return;
+            const d = editorState.draft;
+            const n = d.top.length;
+            d.top = d.top.concat(deepClone(d.top));
+            d.harnesses.forEach(h => {
+                const srcCells = d.cells[h] || {};
+                for (let c = 0; c < n; c++) {
+                    if (srcCells[c]) srcCells[c + n] = srcCells[c];
+                }
+            });
+            draftColsInput.value = d.top.length;
+            renderEditorDraftMatrix();
+            showToast('Раппорт удвоен');
+        });
+        document.getElementById('draft-mirror-btn')?.addEventListener('click', () => {
+            if (!editorState) return;
+            const d = editorState.draft;
+            const n = d.top.length;
+            d.top.reverse();
+            d.harnesses.forEach(h => {
+                const srcCells = d.cells[h] || {};
+                const next = {};
+                for (let c = 0; c < n; c++) {
+                    if (srcCells[n - 1 - c]) next[c] = srcCells[n - 1 - c];
+                }
+                d.cells[h] = next;
+            });
+            renderEditorDraftMatrix();
+            showToast('Схема отзеркалена');
+        });
+
+        document.getElementById('export-csv-btn')?.addEventListener('click', () => {
+            const lines = ['Код;Наименование;Бердо;Ширина готовая;Вид нити;Назначение;Кол-во;Тепло/Тесс;Снование'];
+            ribbonsData.forEach(r => {
+                (r.threads || []).forEach(t => {
+                    const row = [r.id, r.fullName, r.reed, r.finishedWidth, t.type, t.purpose, t.count, t.tex, t.warping]
+                        .map(v => `"${String(v ?? '').replace(/"/g, '""')}"`);
+                    lines.push(row.join(';'));
+                });
+            });
+            const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `karty-lent-${new Date().toISOString().slice(0,10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Выгружен CSV для Excel');
+        });
+
+        const historyModal = document.getElementById('history-modal');
+        document.getElementById('history-btn')?.addEventListener('click', () => {
+            if (activeRibbonIndex === null) return;
+            const ribbon = ribbonsData[activeRibbonIndex];
+            const map = loadHistoryMap();
+            const list = map[String(ribbon.id)] || [];
+            const box = document.getElementById('history-list');
+            if (!list.length) {
+                box.innerHTML = '<p class="text-slate-500">Снимков пока нет. Они появятся после редактирования или сохранения карты.</p>';
+            } else {
+                box.innerHTML = list.map((entry, idx) => `
+                    <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50">
+                        <div>
+                            <div class="font-semibold text-slate-900">${new Date(entry.ts).toLocaleString('ru-RU')}</div>
+                            <div class="text-xs text-slate-500">Автор: ${escapeHtml(entry.actor)}</div>
+                        </div>
+                        <button type="button" data-hidx="${idx}" class="restore-hist-btn px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold ${canEditCards() ? '' : 'opacity-40 pointer-events-none'}">Откатить</button>
+                    </div>
+                `).join('');
+                box.querySelectorAll('.restore-hist-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const entry = list[Number(btn.dataset.hidx)];
+                        if (!entry) return;
+                        ribbonsData[activeRibbonIndex] = deepClone(entry.snapshot);
+                        saveRibbons(ribbonsData[activeRibbonIndex], null);
+                        handleSearch();
+                        historyModal.classList.add('hidden');
+                        openModal(activeRibbonIndex);
+                        showToast('Версия восстановлена');
+                    });
+                });
+            }
+            historyModal.classList.remove('hidden');
+        });
+        document.getElementById('close-history-btn')?.addEventListener('click', () => historyModal.classList.add('hidden'));
+
+        window.setCloudRole = function(role) {
+            if (role === 'viewer' || role === 'master' || role === 'admin') {
+                currentRole = role;
+                applyRolePermissions();
+            }
+        };
+
+        const baseApplyCloudCards = window.applyCloudCards;
+        window.applyCloudCards = function(cloudCards, user, cloudRole) {
+            currentUser = user || null;
+            currentRole = cloudRole || getUserRole(user);
+            if (Array.isArray(cloudCards) && cloudCards.length > 0) {
+                ribbonsData = cloudCards;
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ribbonsData)); } catch (_) {}
+                handleSearch();
+            }
+            if (typeof baseApplyCloudCards === 'function') {
+                baseApplyCloudCards(cloudCards, user, currentRole);
+            }
+            const badge = document.getElementById('auth-badge');
+            const dot = document.getElementById('auth-dot');
+            const label = document.getElementById('auth-user-label');
+            const openBtn = document.getElementById('auth-open-btn');
+            const logoutBtn = document.getElementById('auth-logout-btn');
+            const syncText = document.getElementById('sync-status-text');
+            if (user) {
+                if (badge) { badge.classList.remove('hidden'); badge.classList.add('inline-flex'); }
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+                if (label) label.textContent = user.email || user.uid.slice(0, 8);
+                if (openBtn) openBtn.textContent = 'Аккаунт';
+                if (logoutBtn) logoutBtn.classList.remove('hidden');
+                if (syncText) syncText.textContent = 'Firestore синхронизировано';
+            } else {
+                if (badge) { badge.classList.add('hidden'); badge.classList.remove('inline-flex'); }
+                if (dot) dot.className = 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
+                if (label) label.textContent = 'Гость';
+                if (openBtn) openBtn.textContent = 'Войти';
+                if (logoutBtn) logoutBtn.classList.add('hidden');
+                if (syncText) syncText.textContent = 'Локальное сохранение (войдите для облака)';
+            }
+            applyRolePermissions();
+            saveQueue(loadQueue());
+            if (user) flushSyncQueue();
+        };
+
+        applyRolePermissions();
+        saveQueue(loadQueue());
+
+        let activeFilter = 'all';
+        function matchesFilter(ribbon) {
+            const reed = String(ribbon.reed || '');
+            if (activeFilter === 'reed40') return reed.includes('40');
+            if (activeFilter === 'reed60') return reed.includes('60');
+            if (activeFilter === 'approved') return Boolean(String(ribbon.approvedBy || '').trim());
+            return true;
+        }
+
+        let activeSort = 'name-asc';
+        function getRibbonSortName(ribbon) {
+            return String((ribbon && (ribbon.fullName || ribbon.id)) || '').trim();
+        }
+        function getRibbonWidthValue(ribbon) {
+            const raw = String((ribbon && (ribbon.finishedWidth || ribbon.rawWidth)) || '').trim();
+            if (!raw) return Number.POSITIVE_INFINITY;
+            const match = raw.match(/\d+(?:[.,]\d+)?/);
+            if (!match) return Number.POSITIVE_INFINITY;
+            const num = parseFloat(match[0].replace(',', '.'));
+            return Number.isFinite(num) ? num : Number.POSITIVE_INFINITY;
+        }
+        function sortRibbonEntries(entries) {
+            return entries.slice().sort((a, b) => {
+                if (activeSort === 'width-asc' || activeSort === 'width-desc') {
+                    const dir = activeSort === 'width-desc' ? -1 : 1;
+                    const wA = getRibbonWidthValue(a.item);
+                    const wB = getRibbonWidthValue(b.item);
+                    const finA = Number.isFinite(wA);
+                    const finB = Number.isFinite(wB);
+                    if (finA && finB && wA !== wB) return (wA - wB) * dir;
+                    if (finA !== finB) return finA ? -1 : 1;
+                } else {
+                    const dir = activeSort === 'name-desc' ? -1 : 1;
+                    const nameA = getRibbonSortName(a.item);
+                    const nameB = getRibbonSortName(b.item);
+                    const cmp = nameA.localeCompare(nameB, 'ru', { sensitivity: 'base', numeric: true });
+                    if (cmp !== 0) return cmp * dir;
+                }
+                const nameA = getRibbonSortName(a.item);
+                const nameB = getRibbonSortName(b.item);
+                const cmpFallback = nameA.localeCompare(nameB, 'ru', { sensitivity: 'base', numeric: true });
+                if (cmpFallback !== 0) return cmpFallback;
+                return String(a.item.id || '').localeCompare(String(b.item.id || ''), 'ru', { sensitivity: 'base', numeric: true });
+            });
+        }
+
+        const _baseHandleSearch = handleSearch;
+        handleSearch = function() {
+            const query = searchInput.value.trim().toLowerCase();
+            clearSearchBtn.classList.toggle('hidden', query.length === 0);
+            const filtered = ribbonsData
+                .map((item, index) => ({ item, index }))
+                .filter(({ item }) => {
+                    if (!matchesFilter(item)) return false;
+                    if (!query) return true;
+                    const threadsText = (item.threads || [])
+                        .map(t => `${t.type} ${t.purpose} ${t.tex} ${t.warping}`)
+                        .join(' ')
+                        .toLowerCase();
+                    return (
+                        (item.id || '').toLowerCase().includes(query) ||
+                        (item.fullName || '').toLowerCase().includes(query) ||
+                        (item.reed || '').toLowerCase().includes(query) ||
+                        (item.rawWidth || '').toLowerCase().includes(query) ||
+                        (item.finishedWidth || '').toLowerCase().includes(query) ||
+                        threadsText.includes(query)
+                    );
+                });
+            renderCards(sortRibbonEntries(filtered));
+        };
+        document.getElementById('sort-select')?.addEventListener('change', (e) => {
+            activeSort = e.target.value || 'name-asc';
+            handleSearch();
+        });
+        document.querySelectorAll('.filter-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                activeFilter = chip.dataset.filter || 'all';
+                document.querySelectorAll('.filter-chip').forEach(c => {
+                    const active = c === chip;
+                    c.className = active
+                        ? 'filter-chip px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-900 text-white'
+                        : 'filter-chip px-2.5 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100';
+                });
+                handleSearch();
+            });
+        });
+
+        function buildPrintSheetsV28() {
+            const host = document.getElementById('print-pages-host');
+            if (!host) return;
+            host.innerHTML = '';
+
+            const ribbon = (activeRibbonIndex !== null && ribbonsData[activeRibbonIndex]) ? ribbonsData[activeRibbonIndex] : null;
+            const codeText = ribbon ? ribbon.id : (modalCodeBadge?.textContent || '');
+            const titleText = ribbon ? (ribbon.fullName || ribbon.id) : (modalTitle?.textContent || '');
+            const reedText = ribbon ? `Бердо ${ribbon.reed || '—'}` : (modalReedBadge?.textContent || '');
+
+            const specs = [
+                { key: 'print-opt-specs', title: 'Ключевые показатели', sourceId: 'modal-specs-section' },
+                { key: 'print-opt-threads', title: '1. Состав нитей', sourceId: 'tab-threads' },
+                { key: 'print-opt-card', title: '2. Схема картона', sourceId: 'tab-card' },
+                { key: 'print-opt-draft', title: '3. Проборка галев', sourceId: 'tab-draft' }
+            ];
+
+            const selected = specs.filter(s => Boolean(document.getElementById(s.key)?.checked));
+            if (selected.length === 0) return;
+
+            selected.forEach((item, idx) => {
+                const src = document.getElementById(item.sourceId);
+                if (!src) return;
+
+                const sheet = document.createElement('section');
+                sheet.className = 'print-sheet';
+
+                const header = document.createElement('div');
+                header.className = 'print-sheet-header';
+                header.innerHTML = `
+                    <h2 class="print-sheet-title">${escapeHtml(codeText)} — ${escapeHtml(titleText)} • ${escapeHtml(item.title)}</h2>
+                    <span class="print-sheet-meta">${escapeHtml(reedText)} • Стр. ${idx + 1} из ${selected.length}</span>
+                `;
+                sheet.appendChild(header);
+
+                const clone = src.cloneNode(true);
+                clone.classList.remove('hidden', 'print-hidden');
+                clone.querySelectorAll('.hidden, .no-print').forEach(el => el.remove());
+                clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+                const draftMatrix = clone.querySelector('.schema-zoom-wrap') || clone.querySelector('#modal-draft-matrix');
+                if (draftMatrix) {
+                    draftMatrix.style.transform = 'none';
+                    draftMatrix.style.width = 'auto';
+                    draftMatrix.style.height = 'auto';
+                }
+
+                sheet.appendChild(clone);
+                host.appendChild(sheet);
+            });
+        }
+
+        function clearPrintSheetsV28() {
+            const host = document.getElementById('print-pages-host');
+            if (host) host.innerHTML = '';
+        }
+
+        function triggerPrintV28(e) {
+            if (e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            buildPrintSheetsV28();
+            window.print();
+            setTimeout(clearPrintSheetsV28, 1200);
+        }
+
+        window.addEventListener('beforeprint', buildPrintSheetsV28);
+        window.addEventListener('afterprint', () => setTimeout(clearPrintSheetsV28, 200));
+        printBtn.onclick = triggerPrintV28;
+        handleSearch();
+
+
+        /* =========================================================
+           ПОДДЕРЖКА КНОПКИ «НАЗАД» НА ТЕЛЕФОНЕ (HISTORY API)
+           ========================================================= */
+        let modalHistoryDepth = 0;
+        let isPoppingHistory = false;
+
+        function pushModalState(name) {
+            try {
+                history.pushState({ modal: name, depth: ++modalHistoryDepth }, '');
+            } catch (_) {}
+        }
+
+        function popModalStateOnManualClose() {
+            if (isPoppingHistory) return;
+            if (modalHistoryDepth > 0) {
+                modalHistoryDepth--;
+                try { history.back(); } catch (_) {}
+            }
+        }
+
+        function getTopOpenModal() {
+            const importPrev = document.getElementById('import-preview-modal');
+            if (importPrev && !importPrev.classList.contains('hidden')) return 'import';
+            const hist = document.getElementById('history-modal');
+            if (hist && !hist.classList.contains('hidden')) return 'history';
+            const auth = document.getElementById('auth-modal');
+            if (auth && !auth.classList.contains('hidden')) return 'auth';
+            const editor = document.getElementById('editor-modal');
+            if (editor && !editor.classList.contains('hidden')) return 'editor';
+            const ribbon = document.getElementById('ribbon-modal');
+            if (ribbon && !ribbon.classList.contains('hidden')) return 'ribbon';
+            return null;
+        }
+
+        window.addEventListener('popstate', () => {
+            const top = getTopOpenModal();
+            if (!top) {
+                modalHistoryDepth = 0;
+                return;
+            }
+            isPoppingHistory = true;
+            if (modalHistoryDepth > 0) modalHistoryDepth--;
+            if (top === 'import') {
+                document.getElementById('import-preview-modal')?.classList.add('hidden');
+            } else if (top === 'history') {
+                document.getElementById('history-modal')?.classList.add('hidden');
+            } else if (top === 'auth') {
+                document.getElementById('auth-modal')?.classList.add('hidden');
+            } else if (top === 'editor') {
+                closeEditor();
+            } else if (top === 'ribbon') {
+                closeModal();
+            }
+            isPoppingHistory = false;
+        });
+
+        // Оборачиваем открытие/закрытие модалок просмотра и редактора
+        const _origOpenModalForHistory = openModal;
+        openModal = function(index) {
+            const wasHidden = modalEl.classList.contains('hidden');
+            _origOpenModalForHistory(index);
+            if (wasHidden && !modalEl.classList.contains('hidden')) {
+                pushModalState('ribbon');
+            }
+        };
+
+        const _origCloseModalForHistory = closeModal;
+        closeModal = function() {
+            const wasOpen = !modalEl.classList.contains('hidden');
+            _origCloseModalForHistory();
+            if (wasOpen) popModalStateOnManualClose();
+        };
+
+        const _origOpenEditorForHistory = openEditor;
+        openEditor = function(index = null) {
+            const wasHidden = editorModal.classList.contains('hidden');
+            _origOpenEditorForHistory(index);
+            if (wasHidden && !editorModal.classList.contains('hidden')) {
+                pushModalState('editor');
+            }
+        };
+
+        const _origCloseEditorForHistory = closeEditor;
+        closeEditor = function() {
+            const wasOpen = !editorModal.classList.contains('hidden');
+            _origCloseEditorForHistory();
+            if (wasOpen) popModalStateOnManualClose();
+        };
+
+        // История версий и окно авторизации
+        document.getElementById('history-btn')?.addEventListener('click', () => {
+            const hm = document.getElementById('history-modal');
+            if (hm && !hm.classList.contains('hidden')) pushModalState('history');
+        });
+        document.getElementById('close-history-btn')?.addEventListener('click', () => {
+            popModalStateOnManualClose();
+        });
+        document.getElementById('auth-open-btn')?.addEventListener('click', () => {
+            const am = document.getElementById('auth-modal');
+            if (am && !am.classList.contains('hidden')) pushModalState('auth');
+        });
+        document.getElementById('close-auth-btn')?.addEventListener('click', () => {
+            popModalStateOnManualClose();
+        });
+
+        window.showAppToast = showToast;
+
+        const moreActionsBtn = document.getElementById('more-actions-btn');
+        const moreActionsMenu = document.getElementById('more-actions-menu');
+        if (moreActionsBtn && moreActionsMenu) {
+            moreActionsBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                moreActionsMenu.classList.toggle('hidden');
+            });
+            document.addEventListener('click', (e) => {
+                if (!moreActionsMenu.classList.contains('hidden') && !moreActionsMenu.contains(e.target) && e.target !== moreActionsBtn) {
+                    moreActionsMenu.classList.add('hidden');
+                }
+            });
+        }
+        document.getElementById('m-export-json-btn')?.addEventListener('click', () => {
+            moreActionsMenu?.classList.add('hidden');
+            exportJsonBtn?.click();
+        });
+        document.getElementById('m-export-csv-btn')?.addEventListener('click', () => {
+            moreActionsMenu?.classList.add('hidden');
+            document.getElementById('export-csv-btn')?.click();
+        });
+        document.getElementById('m-import-json-btn')?.addEventListener('click', () => {
+            moreActionsMenu?.classList.add('hidden');
+            importJsonInput?.click();
+        });
+
+</script>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
+        import {
+            getAuth,
+            onAuthStateChanged,
+            signInWithEmailAndPassword,
+            createUserWithEmailAndPassword,
+            signOut,
+            GoogleAuthProvider,
+            signInWithPopup
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            collection,
+            doc,
+            getDoc,
+            setDoc,
+            deleteDoc,
+            onSnapshot,
+            getDocs
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyA0reMy9aicTGf8rvbbzk5xZ_ZLIiso0oo",
+            authDomain: "cardboard-xbl.firebaseapp.com",
+            projectId: "cardboard-xbl",
+            storageBucket: "cardboard-xbl.firebasestorage.app",
+            messagingSenderId: "30980472673",
+            appId: "1:30980472673:web:7a72339eba8a42fdc10f20",
+            measurementId: "G-CSG9VYWQWL"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        isSupported().then(ok => { if (ok) getAnalytics(app); }).catch(() => {});
+
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const googleProvider = new GoogleAuthProvider();
+
+        let unsubCards = null;
+
+        function docIdForCard(card) {
+            return encodeURIComponent(String(card.id || 'card').trim());
+        }
+
+        function cardsCollectionRef() {
+            return collection(db, 'ribbons');
+        }
+
+        async function loadUserRoleFromFirestore(uid) {
+            try {
+                const snap = await getDoc(doc(db, 'users', uid, 'profile', 'meta'));
+                if (snap.exists() && snap.data() && snap.data().role) {
+                    return snap.data().role;
+                }
+            } catch (err) {
+                console.warn('Role read error:', err);
+            }
+            return 'viewer';
+        }
+
+        function serializeCardForFirestore(card) {
+            const copy = JSON.parse(JSON.stringify(card || {}));
+            if (copy.card && Array.isArray(copy.card.rows)) {
+                copy.card.rowsJson = JSON.stringify(copy.card.rows);
+                delete copy.card.rows;
+            }
+            return copy;
+        }
+
+        function hydrateCardFromFirestore(data) {
+            const copy = { ...(data || {}) };
+            delete copy.updatedAt;
+            if (copy.card && typeof copy.card.rowsJson === 'string' && !Array.isArray(copy.card.rows)) {
+                try {
+                    copy.card.rows = JSON.parse(copy.card.rowsJson);
+                } catch (_) {
+                    copy.card.rows = [];
+                }
+            }
+            if (copy.card && 'rowsJson' in copy.card) {
+                delete copy.card.rowsJson;
+            }
+            return copy;
+        }
+
+        window.firebaseSync = {
+            async saveCard(card) {
+                if (!auth.currentUser) return;
+                const id = docIdForCard(card);
+                const ref = doc(cardsCollectionRef(), id);
+                const payload = serializeCardForFirestore(card);
+                const ts = Date.now();
+                await setDoc(ref, { ...payload, updatedAt: ts }, { merge: true });
+                await setDoc(doc(cardsCollectionRef(), id, 'history', String(ts)), {
+                    ...payload,
+                    ts,
+                    actor: auth.currentUser.email || auth.currentUser.uid
+                }).catch(() => {});
+            },
+            async deleteCard(cardId) {
+                if (!auth.currentUser) return;
+                const ref = doc(cardsCollectionRef(), docIdForCard({ id: cardId }));
+                await deleteDoc(ref);
+            },
+            async syncAll(cards) {
+                if (!auth.currentUser) return;
+                for (const card of cards) {
+                    await this.saveCard(card);
+                }
+            }
+        };
+
+        const authModal = document.getElementById('auth-modal');
+        const authOpenBtn = document.getElementById('auth-open-btn');
+        const authLogoutBtn = document.getElementById('auth-logout-btn');
+        const closeAuthBtn = document.getElementById('close-auth-btn');
+        const authError = document.getElementById('auth-error');
+        const authEmail = document.getElementById('auth-email');
+        const authPassword = document.getElementById('auth-password');
+
+        function showAuthError(msg) {
+            authError.textContent = msg;
+            authError.classList.remove('hidden');
+        }
+
+        authOpenBtn.addEventListener('click', () => {
+            authError.classList.add('hidden');
+            authModal.classList.remove('hidden');
+        });
+        closeAuthBtn.addEventListener('click', () => authModal.classList.add('hidden'));
+        authModal.addEventListener('click', (e) => {
+            if (e.target === authModal) authModal.classList.add('hidden');
+        });
+
+        document.getElementById('auth-login-email-btn').addEventListener('click', async () => {
+            authError.classList.add('hidden');
+            try {
+                await signInWithEmailAndPassword(auth, authEmail.value.trim(), authPassword.value);
+                authModal.classList.add('hidden');
+                window.showAppToast('Вход выполнен');
+            } catch (err) {
+                showAuthError(err.message || 'Ошибка входа');
+            }
+        });
+
+        document.getElementById('auth-register-email-btn').addEventListener('click', async () => {
+            authError.classList.add('hidden');
+            try {
+                await createUserWithEmailAndPassword(auth, authEmail.value.trim(), authPassword.value);
+                authModal.classList.add('hidden');
+                window.showAppToast('Аккаунт создан');
+            } catch (err) {
+                showAuthError(err.message || 'Ошибка регистрации');
+            }
+        });
+
+        document.getElementById('auth-google-btn').addEventListener('click', async () => {
+            authError.classList.add('hidden');
+            try {
+                await signInWithPopup(auth, googleProvider);
+                authModal.classList.add('hidden');
+                window.showAppToast('Вход через Google выполнен');
+            } catch (err) {
+                showAuthError(err.message || 'Ошибка входа через Google');
+            }
+        });
+
+        authLogoutBtn.addEventListener('click', async () => {
+            await signOut(auth);
+            window.showAppToast('Вы вышли из аккаунта');
+        });
+
+        onAuthStateChanged(auth, async (user) => {
+            if (unsubCards) {
+                unsubCards();
+                unsubCards = null;
+            }
+            if (!user) {
+                window.applyCloudCards(null, null);
+                return;
+            }
+            try {
+                const role = await loadUserRoleFromFirestore(user.uid);
+                if (window.setCloudRole) window.setCloudRole(role);
+
+                const colRef = cardsCollectionRef();
+                const snap = await getDocs(colRef);
+                if (snap.empty && (role === 'master' || role === 'admin')) {
+                    const localCards = JSON.parse(localStorage.getItem('ribbon_tech_cards_v2') || '[]');
+                    if (Array.isArray(localCards) && localCards.length > 0) {
+                        await window.firebaseSync.syncAll(localCards);
+                    }
+                }
+                unsubCards = onSnapshot(colRef, (snapshot) => {
+                    const cards = snapshot.docs.map(d => hydrateCardFromFirestore(d.data()));
+                    window.applyCloudCards(cards, user, role);
+                }, (err) => {
+                    console.warn('Firestore snapshot error:', err);
+                    window.applyCloudCards(null, user, role);
+                });
+            } catch (err) {
+                console.warn('Firestore init error:', err);
+                window.applyCloudCards(null, user, 'viewer');
+            }
+        });
+
+        let deferredInstallPrompt = null;
+        const installBtn = document.getElementById('pwa-install-btn');
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            installBtn.classList.remove('hidden');
+        });
+        installBtn.addEventListener('click', async () => {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            installBtn.classList.add('hidden');
+        });
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
+    </script>
+
 </body>
 </html>
