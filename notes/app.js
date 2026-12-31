@@ -938,12 +938,38 @@ async function bootstrapUser(user) {
   $("authScreen").classList.add("hidden");
   $("verifyScreen").classList.add("hidden");
   $("appShell").classList.remove("hidden");
+
+  // Subscribe immediately so cached/Firestore notes, people and reminders appear even if profile write fails
+  subscribeCollections(user.uid);
+
+  const fallbackProfile = {
+    displayName: user.displayName || (user.email ? user.email.split("@")[0] : "Пользователь"),
+    menyooCode: "",
+    email: user.email || "",
+    emailVerified: Boolean(user.emailVerified)
+  };
+
+  try {
+    const profileRef = doc(db, "users", user.uid, "profile", "main");
+    const existingSnap = await getDoc(profileRef);
+    if (existingSnap.exists()) {
+      state.profile = { ...fallbackProfile, ...existingSnap.data() };
+      renderProfile();
+    }
+  } catch (err) {
+    console.warn("Profile read fallback:", err);
+  }
+
   try {
     state.profile = await ensureProfile(user);
     renderProfile();
-    subscribeCollections(user.uid);
   } catch (err) {
-    toast(friendlyError(err), "error");
+    console.error("ensureProfile failed:", err);
+    if (!state.profile) {
+      state.profile = fallbackProfile;
+    }
+    renderProfile();
+    toast(`Профиль загружен с ограничениями: ${friendlyError(err)}`, "error");
   }
 }
 
@@ -958,12 +984,7 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
   if (!user.emailVerified) {
-    state.user = user;
-    $("verifyEmailText").textContent = user.email;
-    $("appShell").classList.add("hidden");
-    $("authScreen").classList.add("hidden");
-    $("verifyScreen").classList.remove("hidden");
-    return;
+    toast("Почта ещё не подтверждена — открыт режим ограниченного доступа.", "info");
   }
   await bootstrapUser(user);
 });
