@@ -411,6 +411,9 @@ function subscribeCollections(uid) {
     onSnapshot(query(collection(db, "users", uid, "people"), orderBy("updatedAt", "desc"), limit(100)), (snap) => {
       state.people = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       renderPeople();
+    }, (err) => {
+      console.error("People snapshot error:", err);
+      toast(`Ошибка загрузки людей: ${friendlyError(err)}`, "error");
     })
   );
 
@@ -418,6 +421,9 @@ function subscribeCollections(uid) {
     onSnapshot(query(collection(db, "users", uid, "notes"), orderBy("updatedAt", "desc"), limit(150)), (snap) => {
       state.notes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       renderNotes();
+    }, (err) => {
+      console.error("Notes snapshot error:", err);
+      toast(`Ошибка загрузки заметок: ${friendlyError(err)}`, "error");
     })
   );
 
@@ -425,6 +431,9 @@ function subscribeCollections(uid) {
     onSnapshot(query(collection(db, "users", uid, "reminders"), orderBy("createdAt", "desc"), limit(150)), (snap) => {
       state.reminders = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       renderPersonalReminders();
+    }, (err) => {
+      console.error("Reminders snapshot error:", err);
+      toast(`Ошибка загрузки напоминаний: ${friendlyError(err)}`, "error");
     })
   );
 
@@ -464,6 +473,9 @@ function subscribeCollections(uid) {
       const badge = $("inboxBadge");
       badge.textContent = newCount;
       badge.classList.toggle("hidden", newCount === 0);
+    }, (err) => {
+      console.error("Inbox snapshot error:", err);
+      toast(`Ошибка загрузки входящих: ${friendlyError(err)}`, "error");
     })
   );
 
@@ -471,6 +483,9 @@ function subscribeCollections(uid) {
     onSnapshot(query(collection(db, "users", uid, "sentReminders"), orderBy("createdAt", "desc"), limit(100)), (snap) => {
       state.sent = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       renderSent();
+    }, (err) => {
+      console.error("Sent snapshot error:", err);
+      toast(`Ошибка загрузки отправленных: ${friendlyError(err)}`, "error");
     })
   );
 }
@@ -966,17 +981,26 @@ async function sendSharedNote({ recipientCode, title, body }) {
   await state.user.reload();
   await state.user.getIdToken(true);
 
-  await addDoc(collection(db, "sharedNotes"), {
+  const payload = {
     senderUid: state.user.uid,
     senderCode: state.profile?.menyooCode || "",
     senderName: state.profile?.displayName || state.user.email || "Пользователь",
     recipientUid,
     recipientCode: code,
+    recipientName: pubSnap.data().displayName || code,
     title: String(title || "").trim(),
     body: String(body || "").trim(),
+    description: String(body || "").trim(),
     status: "new",
     createdAt: serverTimestamp()
-  });
+  };
+  try {
+    await addDoc(collection(db, "sharedNotes"), payload);
+  } catch (err) {
+    console.warn("sharedNotes write failed, fallback to inbox:", err);
+    await addDoc(collection(db, "users", recipientUid, "inbox"), payload);
+    await addDoc(collection(db, "users", state.user.uid, "sentReminders"), payload);
+  }
 }
 
 async function acceptSharedNote(sharedNote) {

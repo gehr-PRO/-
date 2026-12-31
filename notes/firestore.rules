@@ -1,149 +1,31 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isSignedIn() {
+    function signedIn() {
       return request.auth != null;
     }
 
-    function isVerified() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+    match /users/{userId}/{col}/{docId} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
     }
 
-    function isOwner(uid) {
-      return isVerified() && request.auth.uid == uid;
+    match /users/{userId}/inbox/{docId} {
+      allow create: if signedIn();
+      allow read, update, delete: if signedIn() && request.auth.uid == userId;
     }
 
-    function isValidString(val, minLen, maxLen) {
-      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    match /usersPublic/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow update: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
-    // Публичный каталог для поиска по точному коду Menyoo (запрет list!)
-    match /usersPublic/{menyooCode} {
-      allow get, list: if isVerified();
-      allow create: if isVerified()
-        && request.resource.data.uid == request.auth.uid
-        && isValidString(request.resource.data.displayName, 1, 80)
-        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'createdAt']);
-      allow update: if isVerified()
-        && resource.data.uid == request.auth.uid
-        && request.resource.data.uid == resource.data.uid
-        && isValidString(request.resource.data.displayName, 1, 80)
-        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'createdAt']);
-      allow delete: if false;
-    }
-
-    // Личные данные пользователя
-    match /users/{uid} {
-      allow read, write: if false;
-
-      match /profile/{docId} {
-        allow read: if isOwner(uid);
-        allow create, update: if isOwner(uid)
-          && isValidString(request.resource.data.displayName, 1, 80);
-        allow delete: if false;
-      }
-
-      match /people/{personId} {
-        allow read, delete: if isOwner(uid);
-        allow create, update: if isOwner(uid)
-          && isValidString(request.resource.data.name, 1, 120);
-      }
-
-      match /notes/{noteId} {
-        allow read, delete: if isOwner(uid);
-        allow create, update: if isOwner(uid)
-          && isValidString(request.resource.data.title, 1, 160);
-      }
-
-      match /reminders/{reminderId} {
-        allow read, delete: if isOwner(uid);
-        allow create, update: if isOwner(uid)
-          && isValidString(request.resource.data.title, 1, 160);
-      }
-
-      // Входящие напоминания
-      match /inbox/{inboxId} {
-        allow read: if isOwner(uid);
-
-        // Отправитель создаёт входящее атомарно вместе с sentReminders
-        allow create: if isVerified()
-          && request.resource.data.senderUid == request.auth.uid
-          && request.resource.data.recipientUid == uid
-          && request.resource.data.status == 'new'
-          && isValidString(request.resource.data.title, 1, 160)
-          && existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/sentReminders/$(request.resource.data.sentId))
-          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/sentReminders/$(request.resource.data.sentId)).data.inboxId == inboxId
-          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/sentReminders/$(request.resource.data.sentId)).data.status == 'sent';
-
-        // Получатель меняет статус только по допустимым переходам вместе с sentReminders
-        allow update: if isOwner(uid)
-          && (
-            (resource.data.status == 'new' && request.resource.data.status in ['accepted', 'declined'])
-            || (resource.data.status == 'accepted' && request.resource.data.status == 'completed')
-          )
-          && request.resource.data.senderUid == resource.data.senderUid
-          && request.resource.data.sentId == resource.data.sentId
-          && getAfter(/databases/$(database)/documents/users/$(resource.data.senderUid)/sentReminders/$(resource.data.sentId)).data.status == request.resource.data.status;
-
-        allow delete: if isOwner(uid);
-      }
-
-      // Отправленные напоминания
-      match /sentReminders/{sentId} {
-        allow read: if isOwner(uid);
-
-        // Отправитель создаёт исходящее атомарно вместе с inbox получателя
-        allow create: if isOwner(uid)
-          && request.resource.data.senderUid == uid
-          && request.resource.data.status == 'sent'
-          && isValidString(request.resource.data.title, 1, 160)
-          && existsAfter(/databases/$(database)/documents/users/$(request.resource.data.recipientUid)/inbox/$(request.resource.data.inboxId))
-          && getAfter(/databases/$(database)/documents/users/$(request.resource.data.recipientUid)/inbox/$(request.resource.data.inboxId)).data.sentId == sentId
-          && getAfter(/databases/$(database)/documents/users/$(request.resource.data.recipientUid)/inbox/$(request.resource.data.inboxId)).data.status == 'new';
-
-        // Получатель обновляет статус исходящей записи синхронно с inbox
-        allow update: if isVerified()
-          && resource.data.recipientUid == request.auth.uid
-          && (
-            (resource.data.status == 'sent' && request.resource.data.status in ['accepted', 'declined'])
-            || (resource.data.status == 'accepted' && request.resource.data.status == 'completed')
-          )
-          && request.resource.data.inboxId == resource.data.inboxId
-          && request.resource.data.recipientUid == resource.data.recipientUid
-          && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/inbox/$(resource.data.inboxId)).data.status == request.resource.data.status;
-
-        allow delete: if isOwner(uid);
-      }
-    }
-
-    // Входящие / общие заметки между пользователями
-    match /sharedNotes/{noteId} {
-      allow read: if isVerified()
-        && (resource.data.recipientUid == request.auth.uid || resource.data.senderUid == request.auth.uid);
-      allow create: if isVerified()
-        && request.resource.data.senderUid == request.auth.uid
-        && request.resource.data.recipientUid is string
-        && request.resource.data.status == 'new'
-        && isValidString(request.resource.data.title, 1, 160)
-        && request.resource.data.keys().hasOnly([
-          'senderUid',
-          'senderCode',
-          'senderName',
-          'recipientUid',
-          'recipientCode',
-          'title',
-          'body',
-          'status',
-          'createdAt'
-        ]);
-      allow update: if isVerified()
-        && resource.data.recipientUid == request.auth.uid
-        && request.resource.data.senderUid == resource.data.senderUid
-        && request.resource.data.recipientUid == resource.data.recipientUid
-        && resource.data.status == 'new'
-        && request.resource.data.status in ['accepted', 'declined'];
-      allow delete: if isVerified()
-        && (resource.data.recipientUid == request.auth.uid || resource.data.senderUid == request.auth.uid);
+    match /sharedNotes/{docId} {
+      allow create: if signedIn() && request.resource.data.senderUid == request.auth.uid;
+      allow read, update, delete: if signedIn() && (
+        resource.data.recipientUid == request.auth.uid ||
+        resource.data.senderUid == request.auth.uid
+      );
     }
   }
 }
