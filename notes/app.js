@@ -922,3 +922,42 @@ onAuthStateChanged(auth, async (user) => {
   }
   await bootstrapUser(user);
 });
+
+
+// --- Shared Notes between Users ---
+async function sendSharedNote({ recipientCode, title, body }) {
+  const code = String(recipientCode || "").trim().toUpperCase();
+  if (!code) throw new Error("Укажите код Menyoo получателя.");
+  const pubSnap = await getDoc(doc(db, "usersPublic", code));
+  if (!pubSnap.exists()) throw new Error("Пользователь с таким кодом Menyoo не найден.");
+  const recipientUid = pubSnap.data().uid;
+  if (!recipientUid) throw new Error("Некорректный профиль получателя.");
+
+  await state.user.reload();
+  await state.user.getIdToken(true);
+
+  await addDoc(collection(db, "sharedNotes"), {
+    senderUid: state.user.uid,
+    senderCode: state.profile?.menyooCode || "",
+    senderName: state.profile?.displayName || state.user.email || "Пользователь",
+    recipientUid,
+    recipientCode: code,
+    title: String(title || "").trim(),
+    body: String(body || "").trim(),
+    status: "new",
+    createdAt: serverTimestamp()
+  });
+}
+
+async function acceptSharedNote(sharedNote) {
+  if (!sharedNote?.id || !state.user) return;
+  await addDoc(collection(db, "users", state.user.uid, "notes"), {
+    title: sharedNote.title,
+    body: sharedNote.body || "",
+    personId: "",
+    sharedFromCode: sharedNote.senderCode || "",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  await updateDoc(doc(db, "sharedNotes", sharedNote.id), { status: "accepted" });
+}

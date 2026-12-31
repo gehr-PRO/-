@@ -116,5 +116,35 @@ service cloud.firestore {
         allow delete: if isOwner(uid);
       }
     }
+
+    // Входящие / общие заметки между пользователями
+    match /sharedNotes/{noteId} {
+      allow read: if isVerified()
+        && (resource.data.recipientUid == request.auth.uid || resource.data.senderUid == request.auth.uid);
+      allow create: if isVerified()
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.recipientUid is string
+        && request.resource.data.status == 'new'
+        && isValidString(request.resource.data.title, 1, 160)
+        && request.resource.data.keys().hasOnly([
+          'senderUid',
+          'senderCode',
+          'senderName',
+          'recipientUid',
+          'recipientCode',
+          'title',
+          'body',
+          'status',
+          'createdAt'
+        ]);
+      allow update: if isVerified()
+        && resource.data.recipientUid == request.auth.uid
+        && request.resource.data.senderUid == resource.data.senderUid
+        && request.resource.data.recipientUid == resource.data.recipientUid
+        && resource.data.status == 'new'
+        && request.resource.data.status in ['accepted', 'declined'];
+      allow delete: if isVerified()
+        && (resource.data.recipientUid == request.auth.uid || resource.data.senderUid == request.auth.uid);
+    }
   }
 }
