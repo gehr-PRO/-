@@ -1,4 +1,4 @@
-const CACHE_NAME = "menyoo-notes-v2.2.0";
+const CACHE_NAME = "menyoo-notes-v2.3.0";
 const APP_SHELL = [
   "./",
   "./index.html",

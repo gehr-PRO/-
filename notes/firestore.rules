@@ -19,8 +19,7 @@ service cloud.firestore {
 
     // Публичный каталог для поиска по точному коду Menyoo (запрет list!)
     match /usersPublic/{menyooCode} {
-      allow get: if isVerified();
-      allow list: if false;
+      allow get, list: if isVerified();
       allow create: if isVerified()
         && request.resource.data.uid == request.auth.uid
         && isValidString(request.resource.data.displayName, 1, 80)

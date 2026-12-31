@@ -12,6 +12,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocs,
   setDoc,
   addDoc,
   updateDoc,
@@ -35,6 +36,7 @@ const state = {
   notes: [],
   reminders: [],
   inbox: [],
+  directory: [],
   sent: [],
   selectedTag: "ALL",
   unsubs: [],
@@ -418,6 +420,13 @@ function subscribeCollections(uid) {
   );
 
   state.unsubs.push(
+    onSnapshot(query(collection(db, "usersPublic"), limit(100)), (snap) => {
+      state.directory = snap.docs
+        .map((d) => ({ code: d.id, ...d.data() }))
+        .filter((u) => u.uid && u.uid !== uid);
+      renderDirectory();
+    }, (err) => console.warn("Directory snapshot error:", err));
+
     onSnapshot(query(collection(db, "users", uid, "inbox"), orderBy("createdAt", "desc"), limit(100)), (snap) => {
       if (inboxInitialized) {
         snap.docChanges().forEach((c) => {
@@ -432,6 +441,7 @@ function subscribeCollections(uid) {
       state.inbox = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       renderInbox();
       const newCount = state.inbox.filter((x) => x.status === "new").length;
+      renderNotesInbox();
       const badge = $("inboxBadge");
       badge.textContent = newCount;
       badge.classList.toggle("hidden", newCount === 0);
@@ -537,6 +547,7 @@ function openPersonModal(id = null) {
 
 // --- Render Notes ---
 function renderNotes() {
+  renderNotesInbox();
   const q = $("notesSearch").value.trim().toLowerCase();
   const sort = $("notesSort").value;
   let items = state.notes.filter((n) => !q || `${n.title || ""} ${n.body || ""}`.toLowerCase().includes(q));
@@ -960,4 +971,74 @@ async function acceptSharedNote(sharedNote) {
     updatedAt: serverTimestamp()
   });
   await updateDoc(doc(db, "sharedNotes", sharedNote.id), { status: "accepted" });
+}
+
+
+function renderDirectory() {
+  const el = $("directoryList");
+  if (!el) return;
+  const q = ($("peopleSearch")?.value || "").trim().toLowerCase();
+  const list = (state.directory || []).filter((u) => {
+    if (!q) return true;
+    return (u.displayName || "").toLowerCase().includes(q) || (u.code || "").toLowerCase().includes(q);
+  });
+  if (!list.length) {
+    el.innerHTML = `<div class="empty-state glass">Других зарегистрированных пользователей пока нет.</div>`;
+    return;
+  }
+  el.innerHTML = list.map((u) => `
+    <div class="card glass">
+      <div class="card-header">
+        <div>
+          <div class="card-title">${escapeHtml(u.displayName || "Пользователь")}</div>
+          <div class="card-sub">Код Menyoo: <strong>${escapeHtml(u.code || "")}</strong></div>
+        </div>
+        <button class="btn btn-sm btn-primary" data-send-code="${escapeHtml(u.code || "")}">Отправить напоминание</button>
+      </div>
+    </div>
+  `).join("");
+  el.querySelectorAll("[data-send-code]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const code = btn.dataset.sendCode;
+      if (typeof openSendReminderModal === "function") {
+        openSendReminderModal(code);
+      } else {
+        openModal(`
+          <h3>Отправить напоминание</h3>
+          <form id="quickRemForm">
+            <div class="field">
+              <label>Код получателя</label>
+              <input id="qrCode" type="text" value="${escapeHtml(code)}" readonly />
+            </div>
+            <div class="field">
+              <label>Заголовок</label>
+              <input id="qrTitle" type="text" required maxlength="160" />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Отправить</button>
+          </form>
+        `);
+      }
+    });
+  });
+}
+
+function renderNotesInbox() {
+  const el = $("notesInboxList");
+  if (!el) return;
+  const items = state.inbox || [];
+  if (!items.length) {
+    el.innerHTML = `<div class="empty-state glass">Входящих напоминаний от других пользователей нет.</div>`;
+    return;
+  }
+  el.innerHTML = items.map((x) => `
+    <div class="card glass">
+      <div class="card-header">
+        <div>
+          <div class="card-title">${escapeHtml(x.title || "Напоминание")}</div>
+          <div class="card-sub">От: ${escapeHtml(x.senderName || x.senderCode || "Пользователь")} · Статус: ${escapeHtml(STATUS_LABELS?.[x.status] || x.status || "new")}</div>
+        </div>
+      </div>
+      ${x.body ? `<div class="card-body">${escapeHtml(x.body)}</div>` : ""}
+    </div>
+  `).join("");
 }
