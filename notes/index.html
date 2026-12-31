@@ -1,1 +1,248 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#122645" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Menyoo-notes</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+  </div>
 
+  <div id="netBanner" class="net-banner hidden">Офлайн-режим: показаны сохранённые данные</div>
+
+  <!-- AUTH SCREEN -->
+  <section id="authScreen" class="auth-screen">
+    <div class="auth-card glass">
+      <div class="brand-row">
+        <img src="./icons/icon-192.png" alt="Menyoo-notes" class="brand-logo" />
+        <div>
+          <div class="brand-title">Menyoo-notes</div>
+          <div class="brand-sub">Заметки, люди и напоминания</div>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-auth-tab="login">Вход</button>
+        <button class="tab-btn" data-auth-tab="register">Регистрация</button>
+      </div>
+
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginEmail">Электронная почта</label>
+          <input id="loginEmail" type="email" required placeholder="you@example.com" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="loginPassword">Пароль</label>
+          <input id="loginPassword" type="password" required placeholder="••••••••" autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Войти</button>
+        <div style="text-align:center; margin-top:8px;">
+          <button type="button" class="btn-link" id="resetPassBtn">Забыли пароль?</button>
+        </div>
+      </form>
+
+      <form id="registerForm" class="hidden">
+        <div class="field">
+          <label for="regName">Ваше имя</label>
+          <input id="regName" type="text" required placeholder="Как вас называть" maxlength="80" />
+        </div>
+        <div class="field">
+          <label for="regEmail">Электронная почта</label>
+          <input id="regEmail" type="email" required placeholder="you@example.com" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="regPassword">Пароль (минимум 6 символов)</label>
+          <input id="regPassword" type="password" required minlength="6" placeholder="••••••••" autocomplete="new-password" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="regBtn">Создать аккаунт</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- EMAIL VERIFICATION SCREEN -->
+  <section id="verifyScreen" class="auth-screen hidden">
+    <div class="auth-card glass" style="text-align:center;">
+      <div class="brand-row" style="justify-content:center;">
+        <img src="./icons/icon-192.png" alt="Menyoo-notes" class="brand-logo" />
+        <div class="brand-title">Подтвердите почту</div>
+      </div>
+      <p class="card-body" style="margin-bottom:18px;">
+        Мы отправили письмо с подтверждением на <strong id="verifyEmailText"></strong>.
+        До подтверждения доступ к данным ограничен.
+      </p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button class="btn btn-primary btn-block" id="checkVerifyBtn">Я подтвердил(а) почту</button>
+        <button class="btn btn-block" id="resendVerifyBtn">Отправить письмо повторно</button>
+        <button class="btn btn-danger btn-block" id="logoutVerifyBtn">Выйти</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN APP -->
+  <div id="appShell" class="app-shell hidden">
+    <header class="topbar glass">
+      <div class="topbar-left">
+        <button id="backBtn" class="icon-btn hidden" title="Назад" aria-label="Назад">←</button>
+        <div class="topbar-title" id="topbarTitle">Заметки</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span id="statusDot" class="status-dot" title="Онлайн"></span>
+        <button id="quickAddBtn" class="btn btn-primary btn-sm">+ Создать</button>
+      </div>
+    </header>
+
+    <main id="mainContent">
+      <!-- NOTES VIEW -->
+      <section id="view-notes" class="view">
+        <div class="toolbar">
+          <input id="notesSearch" type="search" placeholder="Поиск по заметкам..." />
+          <select id="notesSort" style="max-width:200px;">
+            <option value="updatedDesc">Сначала изменённые</option>
+            <option value="createdDesc">Сначала новые</option>
+            <option value="createdAsc">Сначала старые</option>
+          </select>
+        </div>
+        <div id="notesList" class="cards-grid"></div>
+      </section>
+
+      <!-- PEOPLE VIEW -->
+      <section id="view-people" class="view hidden">
+        <div class="toolbar">
+          <input id="peopleSearch" type="search" placeholder="Поиск по имени, описанию, телефону..." />
+        </div>
+        <div id="peopleTags" class="chips"></div>
+        <div id="peopleList" class="cards-grid"></div>
+      </section>
+
+      <!-- REMINDERS VIEW -->
+      <section id="view-reminders" class="view hidden">
+        <div class="tabs">
+          <button class="tab-btn active" data-rem-tab="personal">Личные</button>
+          <button class="tab-btn" data-rem-tab="inbox">Входящие</button>
+          <button class="tab-btn" data-rem-tab="sent">Отправленные</button>
+        </div>
+
+        <div id="remPersonalPane">
+          <div class="toolbar">
+            <input id="remSearch" type="search" placeholder="Поиск напоминаний..." />
+            <select id="remFilter" style="max-width:160px;">
+              <option value="active">Активные</option>
+              <option value="done">Выполненные</option>
+              <option value="all">Все</option>
+            </select>
+          </div>
+          <div id="personalRemList" class="cards-grid"></div>
+        </div>
+
+        <div id="remInboxPane" class="hidden">
+          <div class="toolbar">
+            <input id="inboxSearch" type="search" placeholder="Поиск входящих..." />
+            <select id="inboxFilter" style="max-width:160px;">
+              <option value="all">Все статусы</option>
+              <option value="new">Новые</option>
+              <option value="accepted">Принятые</option>
+              <option value="completed">Выполненные</option>
+              <option value="declined">Отклонённые</option>
+            </select>
+          </div>
+          <div id="inboxList" class="cards-grid"></div>
+        </div>
+
+        <div id="remSentPane" class="hidden">
+          <div class="toolbar">
+            <input id="sentSearch" type="search" placeholder="Поиск отправленных..." />
+            <button class="btn btn-primary btn-sm" id="openSendRemBtn">Отправить по коду</button>
+          </div>
+          <div id="sentList" class="cards-grid"></div>
+        </div>
+      </section>
+
+      <!-- PROFILE VIEW -->
+      <section id="view-profile" class="view hidden">
+        <div class="card glass" style="margin-bottom:14px;">
+          <div class="card-title">Профиль пользователя</div>
+          <div class="field" style="margin-top:10px;">
+            <label>Ваш уникальный код Menyoo</label>
+            <div class="code-box">
+              <span id="profileCode">--------</span>
+              <button class="btn btn-sm" id="copyCodeBtn">Копировать</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="profileNameInput">Отображаемое имя</label>
+            <input id="profileNameInput" type="text" maxlength="80" />
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>Электронная почта</label>
+              <input id="profileEmail" type="text" disabled />
+            </div>
+            <div class="field">
+              <label>Дата регистрации</label>
+              <input id="profileCreated" type="text" disabled />
+            </div>
+          </div>
+          <button class="btn btn-primary" id="saveProfileBtn">Сохранить имя</button>
+        </div>
+
+        <div class="card glass" style="margin-bottom:14px;">
+          <div class="card-title">Настройки и PWA</div>
+          <div class="card-actions">
+            <button class="btn" id="enableNotifBtn">Включить уведомления браузера</button>
+            <button class="btn hidden" id="installPwaBtn">Установить приложение</button>
+            <button class="btn btn-danger" id="logoutBtn">Выйти из аккаунта</button>
+          </div>
+          <div class="card-meta" style="margin-top:10px;">Версия 2.1 · Firebase Spark</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- BOTTOM NAVIGATION -->
+    <nav class="bottom-nav glass" aria-label="Основная навигация">
+      <button class="nav-item active" data-view="notes">
+        <span class="nav-ico">📝</span>
+        <span>Заметки</span>
+      </button>
+      <button class="nav-item" data-view="people">
+        <span class="nav-ico">👥</span>
+        <span>Люди</span>
+      </button>
+      <button class="nav-item" data-view="reminders">
+        <span class="nav-ico">🔔</span>
+        <span>Напомин.</span>
+        <span id="inboxBadge" class="nav-badge hidden">0</span>
+      </button>
+      <button class="nav-item" data-view="profile">
+        <span class="nav-ico">⚙️</span>
+        <span>Профиль</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal glass">
+      <div class="modal-head">
+        <div class="modal-title" id="modalTitle"></div>
+        <button class="icon-btn" id="modalCloseBtn" aria-label="Закрыть">✕</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
