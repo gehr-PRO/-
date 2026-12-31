@@ -2,247 +2,294 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#122645" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Menyoo-notes</title>
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
-  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Menyoo</title>
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --surface: #111419;
+      --surface-hover: #161a21;
+      --border: #232832;
+      --border-strong: #363e4d;
+      --text: #e6eaf0;
+      --muted: #8b95a5;
+      --accent: #f3f5f8;
+      --focus: #7c93b5;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 64px 24px 48px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin: 0;
+    }
+
+    .host {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    main {
+      padding: 44px 0;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 18px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 620px) {
+      .wrap {
+        padding: 36px 18px 32px;
+      }
+      header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+      }
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 22px 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      text-decoration: none;
+      color: inherit;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+
+    .card:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .card:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .card-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      margin: 0;
+    }
+
+    .card-key {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 2px 6px;
+    }
+
+    .card-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .card-url {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .card-cta {
+      color: var(--accent);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .hint {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+    }
+
+    @media (max-width: 620px) {
+      footer {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
 </head>
 <body>
-  <div class="ambient-bg" aria-hidden="true">
-    <div class="blob blob-1"></div>
-    <div class="blob blob-2"></div>
-    <div class="blob blob-3"></div>
-  </div>
-
-  <div id="netBanner" class="net-banner hidden">Офлайн-режим: показаны сохранённые данные</div>
-
-  <!-- AUTH SCREEN -->
-  <section id="authScreen" class="auth-screen">
-    <div class="auth-card glass">
-      <div class="brand-row">
-        <img src="./icons/icon-192.png" alt="Menyoo-notes" class="brand-logo" />
-        <div>
-          <div class="brand-title">Menyoo-notes</div>
-          <div class="brand-sub">Заметки, люди и напоминания</div>
-        </div>
-      </div>
-
-      <div class="tabs">
-        <button class="tab-btn active" data-auth-tab="login">Вход</button>
-        <button class="tab-btn" data-auth-tab="register">Регистрация</button>
-      </div>
-
-      <form id="loginForm">
-        <div class="field">
-          <label for="loginEmail">Электронная почта</label>
-          <input id="loginEmail" type="email" required placeholder="you@example.com" autocomplete="email" />
-        </div>
-        <div class="field">
-          <label for="loginPassword">Пароль</label>
-          <input id="loginPassword" type="password" required placeholder="••••••••" autocomplete="current-password" />
-        </div>
-        <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Войти</button>
-        <div style="text-align:center; margin-top:8px;">
-          <button type="button" class="btn-link" id="resetPassBtn">Забыли пароль?</button>
-        </div>
-      </form>
-
-      <form id="registerForm" class="hidden">
-        <div class="field">
-          <label for="regName">Ваше имя</label>
-          <input id="regName" type="text" required placeholder="Как вас называть" maxlength="80" />
-        </div>
-        <div class="field">
-          <label for="regEmail">Электронная почта</label>
-          <input id="regEmail" type="email" required placeholder="you@example.com" autocomplete="email" />
-        </div>
-        <div class="field">
-          <label for="regPassword">Пароль (минимум 6 символов)</label>
-          <input id="regPassword" type="password" required minlength="6" placeholder="••••••••" autocomplete="new-password" />
-        </div>
-        <button type="submit" class="btn btn-primary btn-block" id="regBtn">Создать аккаунт</button>
-      </form>
-    </div>
-  </section>
-
-  <!-- EMAIL VERIFICATION SCREEN -->
-  <section id="verifyScreen" class="auth-screen hidden">
-    <div class="auth-card glass" style="text-align:center;">
-      <div class="brand-row" style="justify-content:center;">
-        <img src="./icons/icon-192.png" alt="Menyoo-notes" class="brand-logo" />
-        <div class="brand-title">Подтвердите почту</div>
-      </div>
-      <p class="card-body" style="margin-bottom:18px;">
-        Мы отправили письмо с подтверждением на <strong id="verifyEmailText"></strong>.
-        До подтверждения доступ к данным ограничен.
-      </p>
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        <button class="btn btn-primary btn-block" id="checkVerifyBtn">Я подтвердил(а) почту</button>
-        <button class="btn btn-block" id="resendVerifyBtn">Отправить письмо повторно</button>
-        <button class="btn btn-danger btn-block" id="logoutVerifyBtn">Выйти</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- MAIN APP -->
-  <div id="appShell" class="app-shell hidden">
-    <header class="topbar glass">
-      <div class="topbar-left">
-        <button id="backBtn" class="icon-btn hidden" title="Назад" aria-label="Назад">←</button>
-        <div class="topbar-title" id="topbarTitle">Заметки</div>
-      </div>
-      <div style="display:flex; align-items:center; gap:10px;">
-        <span id="statusDot" class="status-dot" title="Онлайн"></span>
-        <button id="quickAddBtn" class="btn btn-primary btn-sm">+ Создать</button>
-      </div>
+  <div class="wrap">
+    <header>
+      <h1 class="brand">Menyoo</h1>
+      <span class="host">gehr-pro.github.io/-/</span>
     </header>
 
-    <main id="mainContent">
-      <!-- NOTES VIEW -->
-      <section id="view-notes" class="view">
-        <div class="toolbar">
-          <input id="notesSearch" type="search" placeholder="Поиск по заметкам..." />
-          <select id="notesSort" style="max-width:200px;">
-            <option value="updatedDesc">Сначала изменённые</option>
-            <option value="createdDesc">Сначала новые</option>
-            <option value="createdAsc">Сначала старые</option>
-          </select>
-        </div>
-        <div id="notesList" class="cards-grid"></div>
-      </section>
-
-      <!-- PEOPLE VIEW -->
-      <section id="view-people" class="view hidden">
-        <div class="toolbar">
-          <input id="peopleSearch" type="search" placeholder="Поиск по имени, описанию, телефону..." />
-        </div>
-        <div id="peopleTags" class="chips"></div>
-        <div id="peopleList" class="cards-grid"></div>
-      </section>
-
-      <!-- REMINDERS VIEW -->
-      <section id="view-reminders" class="view hidden">
-        <div class="tabs">
-          <button class="tab-btn active" data-rem-tab="personal">Личные</button>
-          <button class="tab-btn" data-rem-tab="inbox">Входящие</button>
-          <button class="tab-btn" data-rem-tab="sent">Отправленные</button>
-        </div>
-
-        <div id="remPersonalPane">
-          <div class="toolbar">
-            <input id="remSearch" type="search" placeholder="Поиск напоминаний..." />
-            <select id="remFilter" style="max-width:160px;">
-              <option value="active">Активные</option>
-              <option value="done">Выполненные</option>
-              <option value="all">Все</option>
-            </select>
+    <main>
+      <p class="section-label">Проекты</p>
+      <div class="grid">
+        <a class="card" href="https://gehr-pro.github.io/-/Calendar/" data-shortcut="1">
+          <div class="card-top">
+            <h2 class="card-title">Calendar</h2>
+            <span class="card-key">1</span>
           </div>
-          <div id="personalRemList" class="cards-grid"></div>
-        </div>
+          <div class="card-bottom">
+            <span class="card-url">/-/Calendar/</span>
+            <span class="card-cta">Открыть -&gt;</span>
+          </div>
+        </a>
 
-        <div id="remInboxPane" class="hidden">
-          <div class="toolbar">
-            <input id="inboxSearch" type="search" placeholder="Поиск входящих..." />
-            <select id="inboxFilter" style="max-width:160px;">
-              <option value="all">Все статусы</option>
-              <option value="new">Новые</option>
-              <option value="accepted">Принятые</option>
-              <option value="completed">Выполненные</option>
-              <option value="declined">Отклонённые</option>
-            </select>
+        <a class="card" href="https://gehr-pro.github.io/-/service/" data-shortcut="2">
+          <div class="card-top">
+            <h2 class="card-title">Service</h2>
+            <span class="card-key">2</span>
           </div>
-          <div id="inboxList" class="cards-grid"></div>
-        </div>
+          <div class="card-bottom">
+            <span class="card-url">/-/service/</span>
+            <span class="card-cta">Открыть -&gt;</span>
+          </div>
+        </a>
 
-        <div id="remSentPane" class="hidden">
-          <div class="toolbar">
-            <input id="sentSearch" type="search" placeholder="Поиск отправленных..." />
-            <button class="btn btn-primary btn-sm" id="openSendRemBtn">Отправить по коду</button>
+        <a class="card" href="https://gehr-pro.github.io/-/BlockBlast/" data-shortcut="3">
+          <div class="card-top">
+            <h2 class="card-title">BlockBlast</h2>
+            <span class="card-key">3</span>
           </div>
-          <div id="sentList" class="cards-grid"></div>
-        </div>
-      </section>
+          <div class="card-bottom">
+            <span class="card-url">/-/BlockBlast/</span>
+            <span class="card-cta">Открыть -&gt;</span>
+          </div>
+        </a>
 
-      <!-- PROFILE VIEW -->
-      <section id="view-profile" class="view hidden">
-        <div class="card glass" style="margin-bottom:14px;">
-          <div class="card-title">Профиль пользователя</div>
-          <div class="field" style="margin-top:10px;">
-            <label>Ваш уникальный код Menyoo</label>
-            <div class="code-box">
-              <span id="profileCode">--------</span>
-              <button class="btn btn-sm" id="copyCodeBtn">Копировать</button>
-            </div>
+        <a class="card" href="https://gehr-pro.github.io/-/Otsechka/" data-shortcut="4">
+          <div class="card-top">
+            <h2 class="card-title">Otsechka</h2>
+            <span class="card-key">4</span>
           </div>
-          <div class="field">
-            <label for="profileNameInput">Отображаемое имя</label>
-            <input id="profileNameInput" type="text" maxlength="80" />
+          <div class="card-bottom">
+            <span class="card-url">/-/Otsechka/</span>
+            <span class="card-cta">Открыть -&gt;</span>
           </div>
-          <div class="row-2">
-            <div class="field">
-              <label>Электронная почта</label>
-              <input id="profileEmail" type="text" disabled />
-            </div>
-            <div class="field">
-              <label>Дата регистрации</label>
-              <input id="profileCreated" type="text" disabled />
-            </div>
-          </div>
-          <button class="btn btn-primary" id="saveProfileBtn">Сохранить имя</button>
-        </div>
+        </a>
 
-        <div class="card glass" style="margin-bottom:14px;">
-          <div class="card-title">Настройки и PWA</div>
-          <div class="card-actions">
-            <button class="btn" id="enableNotifBtn">Включить уведомления браузера</button>
-            <button class="btn hidden" id="installPwaBtn">Установить приложение</button>
-            <button class="btn btn-danger" id="logoutBtn">Выйти из аккаунта</button>
+        <a class="card" href="https://gehr-pro.github.io/-/Cardboard/" data-shortcut="5">
+          <div class="card-top">
+            <h2 class="card-title">Cardboard</h2>
+            <span class="card-key">5</span>
           </div>
-          <div class="card-meta" style="margin-top:10px;">Версия 2.1 · Firebase Spark</div>
-        </div>
-      </section>
+          <div class="card-bottom">
+            <span class="card-url">/-/Cardboard/</span>
+            <span class="card-cta">Открыть -&gt;</span>
+          </div>
+        </a>
+
+        <a class="card" href="https://gehr-pro.github.io/-/notes/" data-shortcut="6">
+          <div class="card-top">
+            <h2 class="card-title">Notes</h2>
+            <span class="card-key">6</span>
+          </div>
+          <div class="card-bottom">
+            <span class="card-url">/-/notes/</span>
+            <span class="card-cta">Открыть -&gt;</span>
+          </div>
+        </a>
+      </div>
     </main>
 
-    <!-- BOTTOM NAVIGATION -->
-    <nav class="bottom-nav glass" aria-label="Основная навигация">
-      <button class="nav-item active" data-view="notes">
-        <span class="nav-ico">📝</span>
-        <span>Заметки</span>
-      </button>
-      <button class="nav-item" data-view="people">
-        <span class="nav-ico">👥</span>
-        <span>Люди</span>
-      </button>
-      <button class="nav-item" data-view="reminders">
-        <span class="nav-ico">🔔</span>
-        <span>Напомин.</span>
-        <span id="inboxBadge" class="nav-badge hidden">0</span>
-      </button>
-      <button class="nav-item" data-view="profile">
-        <span class="nav-ico">⚙️</span>
-        <span>Профиль</span>
-      </button>
-    </nav>
+    <footer>
+      <span>Навигационный хаб</span>
+      <span class="hint">Клавиши: 1 — Calendar, 2 — Service, 3 — BlockBlast, 4 — Otsechka, 5 — Cardboard, 6 — Notes</span>
+    </footer>
   </div>
 
-  <!-- MODAL -->
-  <div id="modalBackdrop" class="modal-backdrop hidden">
-    <div class="modal glass">
-      <div class="modal-head">
-        <div class="modal-title" id="modalTitle"></div>
-        <button class="icon-btn" id="modalCloseBtn" aria-label="Закрыть">✕</button>
-      </div>
-      <div id="modalBody"></div>
-    </div>
-  </div>
-
-  <div id="toastContainer" class="toast-container"></div>
-
-  <script type="module" src="./app.js"></script>
+  <script>
+    document.addEventListener("keydown", function (event) {
+      var tag = event.target && event.target.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      var link = document.querySelector('[data-shortcut="' + event.key + '"]');
+      if (link && link.href) {
+        window.location.href = link.href;
+      }
+    });
+  </script>
 </body>
 </html>
