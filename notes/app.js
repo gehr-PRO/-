@@ -336,7 +336,6 @@ async function ensureProfile(user) {
     }
   }
 
-  const batch = writeBatch(db);
   const profileData = {
     displayName,
     menyooCode: code,
@@ -345,15 +344,18 @@ async function ensureProfile(user) {
     createdAt: snap.exists() && snap.data().createdAt ? snap.data().createdAt : serverTimestamp(),
     updatedAt: serverTimestamp()
   };
-  batch.set(profileRef, profileData, { merge: true });
-  batch.set(doc(db, "usersPublic", code), {
-    uid: user.uid,
-    displayName,
-    email: user.email || "",
-    emailVerified: Boolean(user.emailVerified),
-    updatedAt: serverTimestamp()
-  }, { merge: true });
-  await batch.commit();
+  await setDoc(profileRef, profileData, { merge: true });
+
+  const pubRef = doc(db, "usersPublic", code);
+  const pubSnap = await getDoc(pubRef);
+  const pubPayload = pubSnap.exists()
+    ? { uid: user.uid, displayName }
+    : { uid: user.uid, displayName, createdAt: serverTimestamp() };
+  try {
+    await setDoc(pubRef, pubPayload, { merge: true });
+  } catch (err) {
+    console.warn("usersPublic sync skipped:", err);
+  }
   return profileData;
 }
 
@@ -380,10 +382,20 @@ $("saveProfileBtn").addEventListener("click", async () => {
   const name = $("profileNameInput").value.trim();
   if (!name) return toast("Введите имя.", "error");
   try {
-    const batch = writeBatch(db);
-    batch.set(doc(db, "users", state.user.uid, "profile", "main"), { displayName: name, updatedAt: serverTimestamp() }, { merge: true });
-    batch.set(doc(db, "usersPublic", state.profile.menyooCode), { displayName: name, uid: state.user.uid, email: state.user.email || "", emailVerified: Boolean(state.user.emailVerified), updatedAt: serverTimestamp() }, { merge: true });
-    await batch.commit();
+    await setDoc(
+      doc(db, "users", state.user.uid, "profile", "main"),
+      { displayName: name, updatedAt: serverTimestamp() },
+      { merge: true }
+    );
+    try {
+      await setDoc(
+        doc(db, "usersPublic", state.profile.menyooCode),
+        { uid: state.user.uid, displayName: name },
+        { merge: true }
+      );
+    } catch (pubErr) {
+      console.warn("usersPublic name sync skipped:", pubErr);
+    }
     state.profile.displayName = name;
     toast("Имя сохранено.", "success");
   } catch (err) {
