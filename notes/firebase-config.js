@@ -1,9 +1,9 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
-  getFirestore,
-  enableIndexedDbPersistence
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -22,20 +22,11 @@ export const app = initializeApp(firebaseConfig);
 // Firebase Authentication
 export const auth = getAuth(app);
 
-// Cloud Firestore
-export const db = getFirestore(app);
-
-// Enable offline persistence (best-effort)
-enableIndexedDbPersistence(db).catch((err) => {
-  console.warn("Firestore offline persistence unavailable:", err?.code || err);
+// Cloud Firestore with modern persistent cache (avoids deprecated enableIndexedDbPersistence & Analytics/Installations 403)
+export const db = initializeFirestore(app, {
+  localCache: persistentLocalCache({
+    tabManager: persistentMultipleTabManager()
+  })
 });
 
-// Optional Firebase Analytics (only in supported browsers)
-export let analytics = null;
-isSupported()
-  .then((supported) => {
-    if (supported) {
-      analytics = getAnalytics(app);
-    }
-  })
-  .catch(() => {});
+export const analytics = null;

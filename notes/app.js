@@ -289,12 +289,18 @@ $("resetPassBtn").addEventListener("click", async () => {
 });
 
 $("checkVerifyBtn").addEventListener("click", async () => {
-  if (!auth.currentUser) return;
-  await auth.currentUser.reload();
-  if (auth.currentUser.emailVerified) {
-    await bootstrapUser(auth.currentUser);
-  } else {
-    toast("Почта пока не подтверждена. Проверьте входящие и спам.", "error");
+  const user = auth.currentUser;
+  if (!user) return;
+  try {
+    await user.reload();
+    await user.getIdToken(true);
+    if (auth.currentUser.emailVerified) {
+      await bootstrapUser(auth.currentUser);
+    } else {
+      toast("Почта пока не подтверждена. Проверьте входящие и спам.", "error");
+    }
+  } catch (err) {
+    toast(friendlyError(err), "error");
   }
 });
 
@@ -593,6 +599,10 @@ function openNoteModal(id = null) {
       updatedAt: serverTimestamp()
     };
     try {
+      if (state.user) {
+        await state.user.reload();
+        await state.user.getIdToken(true);
+      }
       if (id) {
         await updateDoc(doc(db, "users", state.user.uid, "notes", id), data);
       } else {
