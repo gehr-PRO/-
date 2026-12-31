@@ -444,7 +444,7 @@ function subscribeCollections(uid) {
         (a.displayName || "").localeCompare(b.displayName || "", "ru")
       );
       renderDirectory();
-    }, (err) => console.warn("Directory snapshot error:", err));
+    }, (err) => console.warn("Directory snapshot error:", err)),
 
     onSnapshot(query(collection(db, "users", uid, "inbox"), orderBy("createdAt", "desc"), limit(100)), (snap) => {
       if (inboxInitialized) {
